@@ -1,3 +1,5 @@
+import type { ManilaCommand } from "@catan/protocol/manila";
+import { ManilaRoomGame } from "./games/manila/room-game.js";
 import { PokerRoomGame } from "./games/texas-holdem/room-game.js";
 import type { PokerRoomRecord } from "./games/texas-holdem/room-types.js";
 import type { PokerCommand, PokerSettings } from "@catan/protocol/texas-holdem";
@@ -38,18 +40,20 @@ export class RoomRegistry {
   private readonly catan: CatanRoomGame;
   private readonly drawGuess: DrawGuessRoomGame;
   private readonly camel: CamelRoomGame;
+  private readonly manila: ManilaRoomGame;
   private readonly carcassonne: CarcassonneRoomGame;
   constructor(options: { readonly pokerDeck?: () => Card[]; readonly nextSeed?: () => number; readonly now?: () => number; readonly aiCommentator?: AiCommentator | null } = {}) {
     this.nextSeed = options.nextSeed ?? (() => randomInt(1, 2_147_483_647));
     this.now = options.now ?? Date.now;
     this.poker = new PokerRoomGame((id) => { const room = this.rooms.get(id); return room?.gameId === "texas-holdem" ? room : undefined; }, this.now, (room) => this.notify(room), options.pokerDeck);
     this.camel = new CamelRoomGame(this.now, (room) => this.notify(room));
+    this.manila = new ManilaRoomGame(this.now, (room) => this.notify(room));
     this.catan = new CatanRoomGame((id) => { const room = this.rooms.get(id); return room?.gameId === "catan" ? room : undefined; }, this.now, (room) => this.notify(room), options.aiCommentator ?? null);
     this.drawGuess = new DrawGuessRoomGame((id) => { const room = this.rooms.get(id); return room?.gameId === "draw-guess" ? room : undefined; }, this.now, (room) => this.notify(room));
     this.carcassonne = new CarcassonneRoomGame(this.now, (room) => this.notify(room));
   }
   configureAiCommentator(ai: AiCommentator | null) { this.catan.configureAi(ai); }
-  configureMatchRepository(repository: MatchRepository, onError: () => void = () => {}) { this.catan.repository = repository; this.catan.onSettlementError = onError; this.drawGuess.repository = repository; this.camel.repository = repository; this.carcassonne.repository = repository; this.poker.repository = repository; this.poker.onSettlementError = onError; }
+  configureMatchRepository(repository: MatchRepository, onError: () => void = () => {}) { this.catan.repository = repository; this.catan.onSettlementError = onError; this.drawGuess.repository = repository; this.manila.repository = repository; this.camel.repository = repository; this.carcassonne.repository = repository; this.poker.repository = repository; this.poker.onSettlementError = onError; }
   configureAccountValidation(validate: (accountId: string) => boolean) { this.accountIsActive = validate; }
   accountSeat(accountId: string): RoomSession | null { return this.accountSeats.seat(accountId); }
   prepareAccountTakeover(accountId: string, guestSeat?: { readonly roomId: string; readonly seatToken: string }): () => void { return this.accountSeats.prepare(accountId, guestSeat); }
@@ -102,6 +106,7 @@ export class RoomRegistry {
       case "catan":this.catan.start(room);break;
       case "draw-guess":this.drawGuess.start(room);break;
       case "camel-up":this.camel.start(room);break;
+      case "manila":this.manila.start(room);break;
       case "carcassonne":this.carcassonne.start(room);break;
       case "texas-holdem":this.poker.start(room);break;
       default:this.unknownGame(room);
@@ -120,6 +125,7 @@ export class RoomRegistry {
       case "catan":this.catan.reset(room);break;
       case "draw-guess":this.drawGuess.reset(room);break;
       case "camel-up":this.camel.reset(room);break;
+      case "manila":this.manila.reset(room);break;
       case "carcassonne":this.carcassonne.reset(room);break;
       case "texas-holdem":this.poker.reset(room);break;
       default:this.unknownGame(room);
@@ -194,6 +200,11 @@ export class RoomRegistry {
     const room = this.drawRoom(this.configurable(roomId, seatToken, revision)); this.drawGuess.settings(room, settings);
     room.revision++; this.notify(room); return this.drawGuess.project(room, room.hostPlayerId);
   }
+  executeManilaCommand(roomId: string, seatToken: string, commandId: string, command: ManilaCommand): RoomCommandAck {
+    const room = this.requireRoom(roomId); const member = this.credential(room, seatToken);
+    if (room.gameId !== "manila") throw new RoomError("WRONG_GAME", "此操作仅适用于马尼拉");
+    return this.manila.command(room, member.id, commandId, command);
+  }
   executeCamelCommand(roomId: string, seatToken: string, commandId: string, command: CamelCommand): RoomCommandAck {
     const room = this.requireRoom(roomId); const member = this.credential(room, seatToken);
     if (room.gameId !== "camel-up") throw new RoomError("WRONG_GAME", "此操作仅适用于骆驼大赛");
@@ -248,6 +259,7 @@ export class RoomRegistry {
       case "catan":return this.catan.create(base);
       case "draw-guess":return this.drawGuess.create(base);
       case "camel-up":return this.camel.create(base);
+      case "manila":return this.manila.create(base);
       case "carcassonne":return this.carcassonne.create(base);
       case "texas-holdem":return this.poker.create(base);
       default:return this.unknownGame(gameId);
@@ -258,6 +270,7 @@ export class RoomRegistry {
       case "catan":return this.catan.capacity(room);
       case "draw-guess":return this.drawGuess.capacity();
       case "camel-up":return this.camel.capacity();
+      case "manila":return this.manila.capacity();
       case "carcassonne":return this.carcassonne.capacity();
       case "texas-holdem":return this.poker.capacity();
       default:return this.unknownGame(room);
@@ -292,6 +305,7 @@ export class RoomRegistry {
       case "catan":return this.catan.project(room,id,after);
       case "draw-guess":return this.drawGuess.project(room,id);
       case "camel-up":return this.camel.project(room,id);
+      case "manila":return this.manila.project(room,id);
       case "carcassonne":return this.carcassonne.project(room,id);
       case "texas-holdem":return this.poker.project(room,id);
       default:return this.unknownGame(room);

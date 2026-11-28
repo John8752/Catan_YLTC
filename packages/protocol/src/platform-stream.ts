@@ -1,8 +1,9 @@
+import { manilaDelta, applyManilaDelta, type ManilaDelta } from "./manila/stream.js";
 import { isGameType, unregisteredGame, type AnyRoomView, type AnyRoomServerMessage } from "./platform/index.js";
 import { MissingRoomMapError, ROOM_EVENT_TRANSPORT, ROOM_MAP_TRANSPORT, createRoomEventEncoder, createRoomStreamEncoder, createRoomStreamDecoder, type CachedRoomMessage, type IncrementalRoomMessage } from "./catan/room-stream.js";
 import { carcassonneDelta, applyCarcassonneDelta, type CarcassonneDelta } from "./carcassonne/stream.js";
 import { camelDelta, applyCamelDelta, type CamelDelta } from "./camel-up/stream.js";
-export type PlatformWireMessage = AnyRoomServerMessage | CachedRoomMessage | IncrementalRoomMessage | CarcassonneDelta | CamelDelta;
+export type PlatformWireMessage = AnyRoomServerMessage | CachedRoomMessage | IncrementalRoomMessage | CarcassonneDelta | CamelDelta | ManilaDelta;
 export const PLATFORM_ROOM_TRANSPORT = "games-v3";
 export const usesCatanEvents = (transport: string | undefined) => transport === PLATFORM_ROOM_TRANSPORT || transport === ROOM_EVENT_TRANSPORT;
 
@@ -15,6 +16,9 @@ export function createPlatformRoomEncoder(transport?: string): (room: AnyRoomVie
     switch (room.gameId) {
       case "catan": return catan ? catan(room) : { type: "room_state", room };
       case "draw-guess": case "texas-holdem": return { type: "room_state", room };
+      case "manila":
+        if (before?.gameId === room.gameId && sameBaseline(before,room)) return manilaDelta(before,room);
+        return {type:"room_state",room};
       case "camel-up":
         if (before?.gameId === room.gameId && sameBaseline(before, room)) return camelDelta(before, room);
         return { type: "room_state", room };
@@ -38,13 +42,14 @@ export function createPlatformRoomDecoder(): (message: PlatformWireMessage) => A
       if (previous?.id === message.room.id && previous.gameId === message.room.gameId && message.room.revision <= previous.revision) return { type: "room_state", room: previous };
       previous = message.room; return message;
     }
-    if (message.type === "carcassonne_delta" || message.type === "camel_delta") {
-      const gameId = message.type === "carcassonne_delta" ? "carcassonne" : "camel-up";
+    if (message.type === "manila_delta" || message.type === "carcassonne_delta" || message.type === "camel_delta") {
+      const gameId = message.type === "manila_delta" ? "manila" : message.type === "carcassonne_delta" ? "carcassonne" : "camel-up";
       if (!previous || previous.gameId !== gameId || previous.id !== message.roomId || previous.matchId !== message.matchId || !previous.game || previous.game.you.id !== message.viewerId) throw new MissingRoomMapError("Game state baseline missing");
       if (message.revision <= previous.revision) return { type: "room_state", room: previous };
       if (message.baseRevision !== previous.revision) throw new MissingRoomMapError("Game state revision gap");
       try {
         if (message.type === "carcassonne_delta" && previous.gameId === "carcassonne") previous = applyCarcassonneDelta(previous, message);
+        else if (message.type === "manila_delta" && previous.gameId === "manila") previous = applyManilaDelta(previous,message);
         else if (message.type === "camel_delta" && previous.gameId === "camel-up") previous = applyCamelDelta(previous, message);
       } catch { throw new MissingRoomMapError("Invalid game state delta"); }
       return { type: "room_state", room: previous };

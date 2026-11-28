@@ -26,7 +26,8 @@ describe("welcome story", () => {
     render(<Welcome busy={false} error={null} onCreate={vi.fn()} onJoin={join} />);
 
     expect(screen.getByRole("heading", { name: "今晚，开哪一桌？" })).toBeTruthy();
-    expect(screen.getAllByRole("radio")).toHaveLength(5);
+    expect(screen.getAllByRole("radio")).toHaveLength(6);
+    expect(screen.getByRole("radio", { name: "马尼拉" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("显示名称"), { target: { value: "朋友" } });
     fireEvent.click(screen.getByRole("radio", { name: "德州扑克" }));
     fireEvent.change(screen.getByLabelText("六位房间码"), { target: { value: "abc123" } });

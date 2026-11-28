@@ -16,6 +16,7 @@ import { adoptLegacyTabSession, createPlayerSessionStore, seatSlotFromLocation }
 adoptLegacyTabSession(window.sessionStorage, window.localStorage);
 const playerSessionStore = createPlayerSessionStore(window.localStorage, seatSlotFromLocation(window.location.search));
 const PokerTable = lazy(() => import("./games/texas-holdem/PokerTable.js").then((module) => ({ default: module.PokerTable })));
+const ManilaTable = lazy(() => import("./games/manila/ManilaTable.js").then((module) => ({ default: module.ManilaTable })));
 const CatanTable = lazy(() => import("./games/catan/CatanTable.js").then((module) => ({ default: module.CatanTable })));
 const DrawGuessTable = lazy(() => import("./games/draw-guess/DrawGuessTable.js").then((module) => ({ default: module.DrawGuessTable })));
 const CarcassonneTable = lazy(() => import("./games/carcassonne/CarcassonneTable.js").then((module) => ({ default: module.CarcassonneTable })));
@@ -90,6 +91,7 @@ export function App() {
       case "camel-up":return <CamelTable key={view.id} {...common} room={view} updates={updates} snapshotEpoch={snapshotEpoch}/>;
       case "carcassonne":return <CarcassonneTable key={view.id} {...common} room={view} updates={updates}/>;
       case "texas-holdem":return <PokerTable key={view.id} {...common} room={view} updates={updates} snapshotEpoch={snapshotEpoch}/>;
+      case "manila":return <ManilaTable key={view.id} {...common} room={view} updates={updates} snapshotEpoch={snapshotEpoch} />;
       default:return unregisteredGame(view);
     }
   }

@@ -1,3 +1,4 @@
+import type { ManilaRoomView } from "../manila/index.js";
 import type { RoomView } from "../catan/views.js";
 import type { RoomBaseView } from "./room-base.js";
 export type { RoomBaseView, LobbyMemberView } from "./room-base.js";
@@ -6,7 +7,7 @@ import type { DrawGuessRoomView } from "../draw-guess/index.js";
 import type { CamelRoomView } from "../camel-up/index.js";
 import type { CarcassonneRoomView } from "../carcassonne/index.js";
 
-export const GAME_IDS = ["catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem"] as const;
+export const GAME_IDS = ["catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"] as const;
 export const DEFAULT_GAME_ID = GAME_IDS[0];
 export type GameType = (typeof GAME_IDS)[number];
 export const GAME_CATALOG = [
@@ -15,6 +16,7 @@ export const GAME_CATALOG = [
   { id: "camel-up", name: "骆驼大赛", players: "3–6 人", description: "摇骰叠骆驼、押注抢先机，在沙漠赛场赢得最多金币。", createLabel:"创建骆驼大赛房间", historyLabel:"骆驼大赛对局记录", settlementVersion:1 },
   { id: "carcassonne", name: "卡卡颂", players: "2–5 人", description: "拼接城镇与田野，派出随从，合力铺出各有算盘的风景。", createLabel:"创建卡卡颂房间", historyLabel:"卡卡颂对局记录", settlementVersion:1 },
   { id: "texas-holdem", name: "德州扑克", players: "2–9 人", description: "固定手数或锦标赛，虚拟筹码，和朋友一起比牌。", createLabel:"创建德州扑克房间", historyLabel:"德州扑克对局记录", settlementVersion:1 },
+  { id: "manila", name: "马尼拉", players: "3–5 人", description: "竞选港务长，派人上船，在三次掷骰间经营你的港口生意。", createLabel:"创建马尼拉房间", historyLabel:"马尼拉航运记录", settlementVersion:1 },
 ] as const satisfies readonly { readonly id: GameType; readonly name: string; readonly players: string; readonly description: string; readonly createLabel:string; readonly historyLabel:string; readonly settlementVersion:number }[];
 
 export function isGameType(value:unknown):value is GameType { return typeof value==="string"&&GAME_IDS.some(id=>id===value); }
@@ -26,7 +28,7 @@ export function getGameDefinition(gameId:GameType){
 /** A missing explicit case is a type error; unknown runtime IDs never select a game. */
 export function unregisteredGame(_value:never):never { throw new Error("未注册的游戏"); }
 
-export type AnyRoomView = RoomView | DrawGuessRoomView | CamelRoomView | CarcassonneRoomView | PokerRoomView;
+export type AnyRoomView = RoomView | DrawGuessRoomView | CamelRoomView | CarcassonneRoomView | PokerRoomView | ManilaRoomView;
 export interface RoomSession<R extends RoomBaseView = AnyRoomView> {
   readonly roomId: string;
   readonly playerId: string;

@@ -7,6 +7,7 @@ const Drawing = lazy(() => import("./games/draw-guess/WaitingRoom.js").then(m =>
 const Camel = lazy(() => import("./games/camel-up/WaitingRoom.js").then(m => ({ default: m.CamelWaitingRoom })));
 const Carcassonne = lazy(() => import("./games/carcassonne/WaitingRoom.js").then(m => ({ default: m.CarcassonneWaitingRoom })));
 const Poker = lazy(() => import("./games/texas-holdem/WaitingRoom.js").then(m => ({ default: m.PokerWaitingRoom })));
+const Manila = lazy(() => import("./games/manila/WaitingRoom.js").then(m => ({ default: m.ManilaWaitingRoom })));
 
 export function LobbyRoom(props: WaitingProps) {
   const { room } = props;
@@ -17,6 +18,7 @@ export function LobbyRoom(props: WaitingProps) {
       case "camel-up": return <Camel {...props} room={room} />;
       case "carcassonne": return <Carcassonne {...props} room={room} />;
       case "texas-holdem": return <Poker {...props} room={room} />;
+      case "manila": return <Manila {...props} room={room} />;
       default: return unregisteredGame(room);
     }
   }

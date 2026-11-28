@@ -1,3 +1,4 @@
+import { registerManilaRoutes } from "./games/manila/routes.js";
 import { registerCamelRoutes } from "./games/camel-up/routes.js";
 import { sendError, normalizeError, rejectionCodes } from "./route-errors.js";
 import { registerCatanRoutes } from "./games/catan/routes.js";
@@ -152,6 +153,7 @@ export async function buildApp(registry: RoomRegistry | undefined = undefined, o
   registerDrawGuessRoutes(app, registry);
   registerPokerRoutes(app, registry);
   registerCarcassonneRoutes(app, registry);
+  registerManilaRoutes(app, registry);
   registerCamelRoutes(app, registry);
 
   app.get("/health", async () => ({ ok: true, service: "catan-server", rooms: registry.roomCount }));

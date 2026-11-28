@@ -60,11 +60,11 @@ test("Carcassonne rules and additive public exports stay within their own consum
 });
 test("Catan effects are Catan, while shared controls impact both games", () => {
   assert.deepEqual(plan(["apps/web/src/effects/ResourceEffectLayer.tsx"]).scopes, ["catan"]);
-  assert.deepEqual(plan(["apps/web/src/components/ui/button.tsx"]).scopes, ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem"]);
+  assert.deepEqual(plan(["apps/web/src/components/ui/button.tsx"]).scopes, ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"]);
 });
 test("accounts do not select board gameplay and core primitives include all consumers", () => {
   assert.deepEqual(plan(["apps/server/src/auth/account-service.ts"]).scopes, ["platform"]);
-  assert.deepEqual(plan(["packages/game-core/src/primitives/random.ts"]).scopes, ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem"]);
+  assert.deepEqual(plan(["packages/game-core/src/primitives/random.ts"]).scopes, ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"]);
 });
 test("mixed changes take a union of scopes without broadening each layer", () => {
   const selected = plan(["apps/server/src/games/draw-guess/routes.ts", "apps/web/src/games/catan/GameResult.tsx"]);
@@ -102,7 +102,7 @@ test("full validation runs each unit file once and does not repeat replay or bou
   assert.deepEqual(selected.scopes, scopes);
 });
 test("each game browser command uses a positive project allowlist", () => {
-  for (const scope of ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem"]) {
+  for (const scope of ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"]) {
     const commands = commandsFor(plan([], { scope }), { action: "e2e", extra: ["--grep", "@primary-phone"] });
     assert.deepEqual(commands[0].args, ["exec", "playwright", "test", `--project=${scope}`, "--grep", "@primary-phone"]);
   }

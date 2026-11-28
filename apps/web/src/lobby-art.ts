@@ -1,3 +1,4 @@
+import { makeLobbyModel as harbor } from "./games/manila/harbor-model.js";
 import { Group } from "three";
 import { unregisteredGame, type GameType } from "@catan/protocol/platform";
 import { makeLobbyModel as island } from "./games/catan/lobby-model.js";
@@ -12,6 +13,7 @@ export function buildModel(gameId: GameType, waiting = false) {
   switch (gameId) {
     case "catan": return { world, detail: island(world) };
     case "draw-guess": return { world, detail: drawing(world) };
+    case "manila": return {world, detail:harbor(world)};
     case "camel-up": return { world, detail: race(world) };
     case "carcassonne": return { world, detail: landscape(world) };
     case "texas-holdem": return { world, detail: poker(world, waiting) };

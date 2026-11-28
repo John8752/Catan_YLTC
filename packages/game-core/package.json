@@ -9,7 +9,8 @@
     "./draw-guess": "./src/draw-guess/index.ts",
     "./carcassonne": "./src/carcassonne/index.ts",
     "./camel-up": "./src/camel-up/index.ts",
-    "./texas-holdem": "./src/texas-holdem/index.ts"
+    "./texas-holdem": "./src/texas-holdem/index.ts",
+    "./manila": "./src/manila/index.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

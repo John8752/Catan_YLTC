@@ -4,6 +4,7 @@ import { getMatchHistory } from "../auth-api.js";
 import { Button } from "./ui/button.js";
 
 const PokerMatchItem = lazy(() => import("../games/texas-holdem/AccountMatchItem.js"));
+const ManilaMatchItem = lazy(() => import("../games/manila/AccountMatchItem.js"));
 const CatanMatchItem = lazy(() => import("../games/catan/AccountMatchItem.js"));
 const DrawGuessMatchItem = lazy(() => import("../games/draw-guess/AccountMatchItem.js"));
 const CarcassonneMatchItem = lazy(() => import("../games/carcassonne/AccountMatchItem.js"));
@@ -57,6 +58,7 @@ function MatchItem({ match }: { readonly match: AccountMatchRecord }) {
       case "camel-up":return <CamelMatchItem match={match}/>;
       case "carcassonne":return <CarcassonneMatchItem match={match}/>;
       case "texas-holdem":return <PokerMatchItem match={match}/>;
+      case "manila":return <ManilaMatchItem match={match}/>;
       default:return unregisteredGame(id);
     }
   }

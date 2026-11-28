@@ -24,3 +24,15 @@ it("rotates the view without changing seat order and reserves room for the botto
   expect(points.get("4")).toEqual({ x: 10, y: 65 }); expect(points.get("2")).toEqual({ x: 90, y: 65 });
   expect(new Set([...points.values()].map((p) => `${p.x}:${p.y}`)).size).toBe(9);
 });
+
+it("turns over public hands before running out the board on a called all-in", () => {
+  const start = createPoker("m", ["a", "b"].map((id) => ({ id, name: id })), DEFAULT_POKER_SETTINGS, freshDeck());
+  const shove = actPoker(start, "a", { type: "all-in" });
+  const cursor = new PokerMotionCursor();
+  cursor.consume(projectPoker(shove, "b"), 1);
+  const final = projectPoker(actPoker(shove, "b", { type: "call" }), "b");
+  const { effects } = cursor.consume(final, 1);
+  expect(effects.filter((e) => ["board", "award", "showdown"].includes(e.kind)).map((e) => e.kind).slice(0, 5))
+    .toEqual(["showdown", "board", "board", "board", "award"]);
+  expect(effects.map((e) => e.id).sort()).toEqual(final.effects.map((e) => e.id).sort());
+});

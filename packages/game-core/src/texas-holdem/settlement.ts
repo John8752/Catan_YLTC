@@ -12,7 +12,7 @@ export function settleHand(s: PokerState, reason: HandResult["reason"]) {
   const live = s.players.filter((p) => p.hole.length && !p.folded);
   const shown = reason === "showdown" ? live.map((p) => ({ playerId: p.id, hole: [...p.hole], rank: evaluateHand([...p.hole, ...s.board]) })) : [];
   if (shown.length) s.events.push({ kind: "showdown", playerIds: shown.map((p) => p.playerId) });
-  const result: HandResult = { reason, pots: [], refunds: [], shown };
+  const result: HandResult = { voluntaryShow: null, reason, pots: [], refunds: [], shown };
   const levels = [...new Set(s.players.map((p) => p.totalBet).filter(Boolean))].sort((a, b) => a - b);
   let previous = 0;
   for (const level of levels) {
@@ -36,6 +36,7 @@ export function settleHand(s: PokerState, reason: HandResult["reason"]) {
   }
   requirePoker(s.players.reduce((n, p) => n + p.chips, 0) === s.totalChips, "CHIP_INVARIANT", "筹码总量异常");
   s.result = result;
+  s.history.push({ handNumber: s.handNumber, board: [...s.board], result });
   const finished = s.players.filter((p) => p.chips > 0).length <= 1 || (s.settings.mode === "fixed-hands" && s.handNumber >= s.settings.handLimit);
   s.phase = { kind: finished ? "finished" : "hand-over" };
 }

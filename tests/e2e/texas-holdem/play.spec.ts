@@ -84,6 +84,11 @@ test("tournament mode plays through an all-in showdown, exposes winners and fini
     await expect(page.getByRole("region", { name: "本手结算", exact: true })).toBeVisible();
     expect(g.result!.shown).toHaveLength(2); expect(g.board).toHaveLength(5);
     const board = page.getByLabel("公共牌", { exact: true }); await expect(board.getByRole("img")).toHaveCount(5);
+    const exposed = page.locator('[data-own="false"] [data-poker-avatar] [data-card]');
+    await expect(exposed).toHaveCount(2);
+    await expect(page.locator('[data-own="false"] [data-poker-avatar]')).toHaveCSS("filter", "none");
+    const [first, second] = await Promise.all([exposed.first().boundingBox(), exposed.last().boundingBox()]);
+    expect(first!.x + first!.width).toBeLessThanOrEqual(second!.x);
     for (const p of g.result!.shown) expect(p.rank.cards).toHaveLength(5);
     await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => !(a instanceof CSSTransition) && (a.playState === "running" || a.pending)).length)).toBe(0);
     await mkdir("output/playwright", { recursive: true }); await page.screenshot({ path: "output/playwright/poker-desktop-showdown.png" });
@@ -104,10 +109,24 @@ for (const device of primaryPhoneCases) test(`nine-seat legible cards and dock �
     const own = page.locator(".poker-own-hand [data-card]"); await expect(own).toHaveCount(2);
     const check = async () => {
       await noOverflow(page);
-      for (const button of [page.getByRole("button", { name: "弃牌", exact: true }), page.getByRole("button", { name: "加注", exact: true })]) {
+      for (const button of [page.getByRole("button", { name: "弃牌", exact: true }), page.getByRole("button", { name: /^(加注|下注)$/ })]) {
         const box = (await button.boundingBox())!; expect(box.height).toBeGreaterThanOrEqual(44); expect(box.y).toBeGreaterThanOrEqual(0); expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
       }
       for (const c of await own.all()) { const b = (await c.boundingBox())!; expect(b.width).toBeGreaterThanOrEqual(60); expect(b.height).toBeGreaterThanOrEqual(84); expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize()!.width); expect(await c.getAttribute("aria-label")).toMatch(/黑桃|红桃|方块|梅花/); }
+      const hand = (await page.getByLabel("你的底牌", { exact: true }).boundingBox())!;
+      const fold = (await page.getByRole("button", { name: "弃牌", exact: true }).boundingBox())!;
+      const call = (await page.getByRole("button", { name: /^(过牌|跟注 \d+)$/ }).boundingBox())!;
+      const raise = (await page.getByRole("button", { name: /^(加注|下注)$/ }).boundingBox())!;
+      expect(fold.y).toBeLessThan(hand.y + hand.height);
+      expect(fold.y + fold.height).toBeGreaterThan(hand.y);
+      expect(fold.x + fold.width).toBeLessThanOrEqual(hand.x);
+      expect(call.x).toBeGreaterThanOrEqual(hand.x + hand.width);
+      expect(raise.y + raise.height).toBeLessThanOrEqual(hand.y);
+      for (const quick of await page.getByRole("button", { name: /底池 \d+$/ }).all()) {
+        const b = (await quick.boundingBox())!;
+        expect(b.height).toBeGreaterThanOrEqual(44);
+        expect(b.width).toBeGreaterThanOrEqual(44);
+      }
       const board = (await page.getByLabel("公共牌", { exact: true }).boundingBox())!; expect(board.x).toBeGreaterThanOrEqual(0); expect(board.x + board.width).toBeLessThanOrEqual(page.viewportSize()!.width);
       const table = (await page.getByRole("region", { name: "公共牌桌", exact: true }).boundingBox())!;
       expect(board.y).toBeGreaterThanOrEqual(table.y); expect(board.y + board.height).toBeLessThanOrEqual(table.y + table.height);
@@ -215,7 +234,9 @@ for (const reduced of [false, true]) test(`accepted action motion, reconnect bas
     await page.getByRole("button", { name: "发下一手", exact: true }).click();
     await expect.poll(async () => (await read()).filter((s) => s.kind === "card").length).toBeGreaterThan(0);
     await command(request, guest, { type: "all-in" });
-    await expect(page.getByRole("button", { name: /^跟注/ })).toBeVisible(); await page.getByRole("button", { name: /^跟注/ }).click(); await settle();
+    await expect(page.locator('[data-own="true"] [data-poker-avatar]')).toBeVisible();
+    await expect(page.getByRole("button", { name: /^跟注/ })).toHaveCount(0);
+    await page.getByRole("button", { name: /^全下 [0-9]+$/ }).click(); await settle();
     const samples = await read(), actions = new Set(samples.map((s) => s.action));
     for (const a of ["blind", "raise", "call", "check", "fold", "all-in", "award"]) expect(actions.has(a), a).toBe(true);
     expect(samples.some((s) => s.kind === "board")).toBe(true);
@@ -229,3 +250,176 @@ for (const reduced of [false, true]) test(`accepted action motion, reconnect bas
     expect(errors).toEqual([]);
   } finally { await context.close(); await request.post(`/api/rooms/${host.roomId}/disband`, { data: { seatToken: host.seatToken } }); }
 });
+
+for (const device of [{ name: "desktop", options: { viewport: { width: 1280, height: 900 } } }, ...primaryPhoneCases.filter((d) => d.name.includes("iPhone 16 portrait browser-area"))]) {
+  test(`public hand history survives next deal and reconnect · ${device.name}`, async ({ browser, request }) => {
+    const { host, seats } = await setup(request, 9);
+    await request.post(`/api/rooms/${host.roomId}/start`, { data: { seatToken: host.seatToken } });
+    const { context, page } = await openSeat(browser, host, device.options);
+    try {
+      let g = (await snapshot(request, host)).game!;
+      while (g.phase.kind === "betting") {
+        const seat = seats.find((s) => g.phase.kind === "betting" && s.playerId === g.phase.actorId)!;
+        g = (await command(request, seat, { type: g.legal.check ? "check" : "call" })).game!;
+        // Legal actions are projected for the host; inspect the acting seat.
+        if (g.phase.kind === "betting") {
+          const actor = seats.find((s) => g.phase.kind === "betting" && s.playerId === g.phase.actorId)!;
+          g = (await snapshot(request, actor)).game!;
+        }
+      }
+      await page.getByRole("button", { name: "查看摊牌", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "摊牌结算", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "关闭", exact: true }).click();
+      await command(request, host, { type: "next-hand" });
+      await page.reload();
+      await page.getByRole("button", { name: "本局记录", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "第 1 手 · 公共牌" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "摊牌结算", exact: true })).toBeVisible();
+      await expect(page.getByRole("dialog").getByText("最佳五张", { exact: true })).toHaveCount(9);
+      await noOverflow(page);
+      await expect.poll(() => page.getByRole("dialog").evaluate((el) => el.getAnimations().every((a) => a.playState === "finished"))).toBe(true);
+      await mkdir("output/playwright", { recursive: true });
+      await page.screenshot({ path: `output/playwright/poker-history-${device.name.includes("desktop") ? "desktop" : "phone"}.png` });
+    } finally {
+      await context.close();
+      await request.post(`/api/rooms/${host.roomId}/disband`, { data: { seatToken: host.seatToken } });
+    }
+  });
+}
+
+for (const device of [{ name: "desktop", options: { viewport: { width: 1280, height: 900 } } }, ...primaryPhoneCases.filter((d) => d.name.includes("iPhone 16 portrait browser-area"))]) {
+  test(`winner can voluntarily reveal while folded cards remain private · ${device.name}`, async ({ browser, request }) => {
+    const { host, seats } = await setup(request, 9, { ...defaults, handLimit: 1 });
+    await request.post(`/api/rooms/${host.roomId}/start`, { data: { seatToken: host.seatToken } });
+    let g = (await snapshot(request, host)).game!;
+    while (g.phase.kind === "betting") {
+      const actor = seats.find((s) => g.phase.kind === "betting" && s.playerId === g.phase.actorId)!;
+      g = (await command(request, actor, { type: "fold" })).game!;
+    }
+    const winner = seats.find((s) => g.result!.pots[0]!.winnerIds.includes(s.playerId))!;
+    const winnerBrowser = await openSeat(browser, winner, device.options);
+    const loserBrowser = await openSeat(browser, host, device.options);
+    try {
+      await expect(loserBrowser.page.getByRole("button", { name: "公开底牌", exact: true })).toHaveCount(0);
+      const before = (await snapshot(request, host)).game!;
+      expect(before.players.find((p) => p.id === winner.playerId)!.hole).toBeNull();
+      await winnerBrowser.page.getByRole("button", { name: "公开底牌", exact: true }).click();
+      await expect(winnerBrowser.page.getByRole("button", { name: "公开底牌", exact: true })).toHaveCount(0);
+      await expect.poll(async () => (await snapshot(request, host)).game!.result!.voluntaryShow?.playerId).toBe(winner.playerId);
+      const after = (await snapshot(request, host)).game!;
+      expect(after.players.filter((p) => p.id !== host.playerId && p.id !== winner.playerId).every((p) => p.hole === null)).toBe(true);
+      await loserBrowser.page.getByRole("button", { name: "本局记录", exact: true }).click();
+      await expect(loserBrowser.page.getByText(/主动亮牌/)).toBeVisible();
+      await expect(loserBrowser.page.getByRole("dialog").getByRole("img")).toHaveCount(2);
+      await noOverflow(winnerBrowser.page); await noOverflow(loserBrowser.page);
+      await expect.poll(() => loserBrowser.page.getByRole("dialog").evaluate((el) => el.getAnimations().every((a) => a.playState === "finished"))).toBe(true);
+      await loserBrowser.page.screenshot({ path: `output/playwright/poker-voluntary-${device.name.includes("desktop") ? "desktop" : "phone"}.png` });
+    } finally {
+      await winnerBrowser.context.close(); await loserBrowser.context.close();
+      await request.post(`/api/rooms/${host.roomId}/disband`, { data: { seatToken: host.seatToken } });
+    }
+  });
+}
+
+for (const device of [{ name: "desktop", options: { viewport: { width: 1280, height: 900 } } }, ...primaryPhoneCases.filter((d) => d.name.includes("iPhone 16 portrait browser-area"))]) {
+  test(`table quick raise, seat inspection and hand navigation · ${device.name}`, async ({ browser, request }) => {
+    const { host, seats } = await setup(request, 9), viewer = seats[3]!;
+    await request.post(`/api/rooms/${host.roomId}/start`, { data: { seatToken: host.seatToken } });
+    const { context, page } = await openSeat(browser, viewer, device.options);
+    try {
+      const original = (await snapshot(request, viewer)).game!;
+      await page.getByRole("button", { name: /0\.3 倍底池/ }).click();
+      await expect(page.getByLabel("加注总额", { exact: true })).toHaveValue("40");
+      expect((await snapshot(request, viewer)).game!.revision).toBe(original.revision);
+      await page.getByLabel("调整加注总额", { exact: true }).fill("80");
+      await expect(page.getByLabel("加注总额", { exact: true })).toHaveValue("80");
+      await page.getByRole("button", { name: "确认加注", exact: true }).click();
+      await expect.poll(async () => (await snapshot(request, viewer)).game!.lastAction?.type).toBe("raise");
+      await expect(page.getByLabel("加注总额", { exact: true })).toHaveCount(0);
+      await page.getByRole("button", { name: `查看玩家 ${original.players[0]!.name}`, exact: true }).click();
+      await expect(page.getByRole("dialog").getByText("底牌未公开", { exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      let g = (await snapshot(request, viewer)).game!;
+      while (g.phase.kind === "betting") {
+        const actor = seats.find((s) => g.phase.kind === "betting" && s.playerId === g.phase.actorId)!;
+        g = (await command(request, actor, { type: "fold" })).game!;
+      }
+      await command(request, host, { type: "next-hand" });
+      g = (await snapshot(request, viewer)).game!;
+      while (g.phase.kind === "betting") {
+        const actor = seats.find((s) => g.phase.kind === "betting" && s.playerId === g.phase.actorId)!;
+        g = (await command(request, actor, { type: "fold" })).game!;
+      }
+      await page.getByRole("button", { name: "本局记录", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "第 2 手 · 公共牌" })).toBeVisible();
+      await page.getByRole("button", { name: "上一手", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "第 1 手 · 公共牌" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "上一手", exact: true })).toBeDisabled();
+      await page.getByRole("button", { name: /全部手牌/ }).click();
+      await expect(page.getByRole("button", { name: /第 2 手.*底池/ })).toBeVisible();
+      await page.getByRole("button", { name: /第 2 手.*底池/ }).click();
+      await expect(page.getByRole("button", { name: "下一手", exact: true })).toBeDisabled();
+      await noOverflow(page);
+    } finally { await context.close(); await request.post(`/api/rooms/${host.roomId}/disband`, { data: { seatToken: host.seatToken } }); }
+  });
+}
+
+for (const device of [{ name: "desktop", options: { viewport: { width: 1280, height: 900 } } }, ...primaryPhoneCases.filter((d) => d.name.includes("iPhone 16 portrait browser-area"))]) {
+  test(`preselection folds once and reload clears an armed choice · ${device.name}`, async ({ browser, request }) => {
+    const { host, seats } = await setup(request, 3), viewer = seats[1]!;
+    await request.post(`/api/rooms/${host.roomId}/start`, { data: { seatToken: host.seatToken } });
+    const { context, page } = await openSeat(browser, viewer, device.options);
+    try {
+      await page.getByRole("button", { name: "过牌/弃牌", exact: true }).click();
+      await expect(page.getByRole("button", { name: "过牌/弃牌", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await page.reload();
+      await expect(page.getByRole("button", { name: "过牌/弃牌", exact: true })).toHaveAttribute("aria-pressed", "false");
+      await page.getByRole("button", { name: "过牌/弃牌", exact: true }).click();
+      await command(request, host, { type: "raise", to: 60 });
+      await expect.poll(async () => (await snapshot(request, viewer)).game!.players.find((p) => p.id === viewer.playerId)!.folded).toBe(true);
+      const after = (await snapshot(request, viewer)).game!;
+      expect(after.lastAction?.type).toBe("fold");
+      expect(after.players.find((p) => p.id === viewer.playerId)!.chips).toBe(990);
+      await expect(page.getByRole("button", { name: "过牌/弃牌", exact: true })).toHaveCount(0);
+      await page.reload();
+      expect((await snapshot(request, viewer)).game!.revision).toBe(after.revision);
+      await noOverflow(page);
+    } finally { await context.close(); await request.post(`/api/rooms/${host.roomId}/disband`, { data: { seatToken: host.seatToken } }); }
+  });
+}
+
+for (const device of [{ name: "desktop", options: { viewport: { width: 1280, height: 900 } } }, ...primaryPhoneCases.filter((d) => d.name.includes("iPhone 16 portrait browser-area"))]) {
+  test(`poker sound unlock, mute and quiet reconnect · ${device.name}`, async ({ browser, request }) => {
+    const { host, seats } = await setup(request, 2);
+    await request.post(`/api/rooms/${host.roomId}/start`, { data: { seatToken: host.seatToken } });
+    const { context, page } = await openSeat(browser, host, device.options);
+    try {
+      await context.addInitScript(() => {
+        const w = window as Window & { __pokerAudioStarts: number };
+        w.__pokerAudioStarts = 0;
+        const original = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) { w.__pokerAudioStarts++; return original.apply(this, args); };
+      });
+      await page.evaluate(() => localStorage.setItem("yltc-poker-sound", "off"));
+      await page.reload();
+      const count = () => page.evaluate(() => (window as Window & { __pokerAudioStarts: number }).__pokerAudioStarts);
+      await expect(page.getByRole("button", { name: "开启音效", exact: true })).toBeVisible();
+      expect(await count()).toBe(0);
+      await page.getByRole("button", { name: "开启音效", exact: true }).click();
+      await page.getByRole("button", { name: "跟注 10", exact: true }).click();
+      await expect.poll(count).toBeGreaterThan(0);
+      await page.getByRole("button", { name: "关闭音效", exact: true }).click();
+      const muted = await count();
+      await command(request, seats[1]!, { type: "check" });
+      await expect(page.getByLabel("公共牌", { exact: true }).getByRole("img")).toHaveCount(3);
+      expect(await count()).toBe(muted);
+      await page.reload();
+      await expect(page.getByRole("button", { name: "开启音效", exact: true })).toBeVisible();
+      expect(await count()).toBe(0);
+      await page.getByRole("button", { name: "开启音效", exact: true }).click();
+      expect(await count()).toBe(0);
+      await noOverflow(page);
+    } finally { await context.close(); await request.post(`/api/rooms/${host.roomId}/disband`, { data: { seatToken: host.seatToken } }); }
+  });
+}

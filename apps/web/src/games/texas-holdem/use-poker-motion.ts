@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import type { PokerView } from "@catan/protocol/texas-holdem";
-import { PokerMotionCursor } from "./motion-cursor.js";
+import { pokerEffectTimeline, PokerMotionCursor } from "./motion-cursor.js";
 import { betPosition, pokerSeatPositions, type TablePoint } from "./seat-layout.js";
 const labels = { fold: "弃牌", check: "过牌", call: "跟注", raise: "加注", "all-in": "全下", blind: "盲注" };
 
@@ -41,14 +41,19 @@ export function usePokerMotion(stage: RefObject<HTMLDivElement | null>, game: Po
     };
     const settlements = new Map<string, { award: number; refund: number }>(), shownSettlements = new Set<string>();
     for (const e of batch.effects) if (e.kind === "award" || e.kind === "refund") { const totals = settlements.get(e.playerId) ?? { award: 0, refund: 0 }; totals[e.kind] += e.amount; settlements.set(e.playerId, totals); }
-    let delay = 0;
-    for (const effect of batch.effects) {
+    const timeline = pokerEffectTimeline(batch.effects);
+    const award = timeline.find(({ effect }) => effect.kind === "award");
+    if (award && !reduced) {
+      root.querySelectorAll<HTMLElement>("[data-poker-winner-label]").forEach((label) =>
+        animate(label, [{ opacity: 0 }, { opacity: 1 }], 180, award.delay));
+    }
+    for (const { effect, delay } of timeline) {
       root.dataset.lastPokerEffect = effect.id;
       switch (effect.kind) {
         case "deal": {
           for (let round = 0; round < 2; round++) effect.playerIds.forEach((id, i) => { const p = points.get(id); if (p) flight("card", { x: 50, y: 23 }, p, (round * effect.playerIds.length + i) * 36, round ? 6 : -6); });
           root.querySelectorAll<HTMLElement>(".poker-own-hand [data-card]").forEach((c, i) => animate(c, reduced ? [{ opacity: .4 }, { opacity: 1 }] : [{ opacity: .4, transform: "translateY(-20px) rotateY(85deg)" }, { opacity: 1, transform: "translateY(0) rotateY(0)" }], 420, 450 + i * 90));
-          delay = 650; break;
+          break;
         }
         case "action": {
           const p = points.get(effect.playerId); if (!p) break;
@@ -56,11 +61,11 @@ export function usePokerMotion(stage: RefObject<HTMLDivElement | null>, game: Po
           pulse(lookup("data-poker-avatar", effect.playerId), effect.action, delay);
           if (effect.action === "fold") for (let i = 0; i < 2; i++) flight("card", p, { x: 18, y: 69 }, delay + i * 50, i ? 14 : -14);
           else if (effect.paid > 0) for (let i = 0; i < (effect.action === "all-in" ? 5 : 3); i++) flight("chip", { x: p.x + i * .5, y: p.y }, betPosition(p), delay + i * 45);
-          delay += 300; break;
+          break;
         }
-        case "collect": effect.bets.forEach((b, i) => { const p = points.get(b.playerId); if (p) flight("chip", betPosition(p), { x: 50, y: 33 }, delay + i * 22); }); delay += 380; break;
-        case "board": for (let i = effect.fromIndex; i < effect.fromIndex + effect.count; i++) { const c = root.querySelector<HTMLElement>(`[data-board-index="${i}"]`); if (c) animate(c, reduced ? [{ opacity: .4 }, { opacity: 1 }] : [{ transform: "rotateY(90deg)", opacity: .4 }, { transform: "rotateY(0)", opacity: 1 }], 400, delay + (i - effect.fromIndex) * 120); } delay += 450 + effect.count * 90; break;
-        case "showdown": effect.playerIds.filter((id) => id !== game.you.id).forEach((id) => { lookup("data-poker-seat", id)?.querySelectorAll<HTMLElement>("[data-card]").forEach((card, i) => animate(card, reduced ? [{ opacity: .4 }, { opacity: 1 }] : [{ transform: "rotateY(90deg)" }, { transform: "rotateY(0)" }], 400, delay + i * 80)); }); delay += 450; break;
+        case "collect": effect.bets.forEach((b, i) => { const p = points.get(b.playerId); if (p) flight("chip", betPosition(p), { x: 50, y: 33 }, delay + i * 22); }); break;
+        case "board": for (let i = effect.fromIndex; i < effect.fromIndex + effect.count; i++) { const c = root.querySelector<HTMLElement>(`[data-board-index="${i}"]`); if (c) animate(c, reduced ? [{ opacity: .4 }, { opacity: 1 }] : [{ transform: "rotateY(90deg)", opacity: .4 }, { transform: "rotateY(0)", opacity: 1 }], 400, delay + (i - effect.fromIndex) * 120); } break;
+        case "showdown": effect.playerIds.filter((id) => id !== game.you.id).forEach((id) => { lookup("data-poker-seat", id)?.querySelectorAll<HTMLElement>("[data-card]").forEach((card, i) => animate(card, reduced ? [{ opacity: .4 }, { opacity: 1 }] : [{ transform: "rotateY(90deg)" }, { transform: "rotateY(0)" }], 400, delay + i * 80)); }); break;
         case "award": case "refund": {
           if (shownSettlements.has(effect.playerId)) break;
           shownSettlements.add(effect.playerId);

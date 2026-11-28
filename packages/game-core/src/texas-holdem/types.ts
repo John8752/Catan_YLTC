@@ -18,6 +18,7 @@ export interface HandRank { category: number; value: number; cards: Card[] }
 export const HAND_NAMES = ["高牌", "一对", "两对", "三条", "顺子", "同花", "葫芦", "四条", "同花顺"] as const;
 export interface PotAward { amount: number; eligibleIds: string[]; winnerIds: string[]; shares: { playerId: string; amount: number }[] }
 export interface HandResult {
+  voluntaryShow: { playerId: string; hole: Card[] } | null;
   reason: "fold" | "showdown"; pots: PotAward[]; refunds: { playerId: string; amount: number }[];
   shown: { playerId: string; hole: Card[]; rank: HandRank }[];
 }
@@ -29,7 +30,9 @@ export type PokerEvent =
   | { kind: "collect"; bets: { playerId: string; amount: number }[] }
   | { kind: "showdown"; playerIds: string[] }
   | { kind: "award" | "refund"; playerId: string; amount: number };
+export interface PokerHandRecord { handNumber: number; board: Card[]; result: HandResult }
 export interface PokerState {
+  history: PokerHandRecord[];
   id: string; revision: number; settings: PokerSettings; players: PokerPlayer[]; totalChips: number;
   handNumber: number; button: number; smallBlindSeat: number; bigBlindSeat: number; smallBlind: number; bigBlind: number;
   deck: Card[]; cursor: number; board: Card[]; currentBet: number; minRaise: number; phase: PokerPhase; result: HandResult | null;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { freshDeck, DEFAULT_POKER_SETTINGS } from "@catan/game-core/texas-holdem";
-import type { PokerAction, PokerCommand, PokerRoomView } from "@catan/protocol/texas-holdem";
+import type { PokerCommand, PokerRoomView } from "@catan/protocol/texas-holdem";
 import type { MatchRecord, RoomSession, RoomCommandAck } from "@catan/protocol/platform";
 import { RoomRegistry } from "../../rooms.js";
 import { buildApp } from "../../app.js";
@@ -16,8 +16,8 @@ function setup(count = 2, settings = DEFAULT_POKER_SETTINGS) {
   r.startRoom(host.roomId, host.seatToken); return { r, host, seats };
 }
 function view(r: RoomRegistry, seat: RoomSession): PokerRoomView { const v = r.getRoom(seat.roomId, seat.seatToken); if (v.gameId !== "texas-holdem") throw Error("wrong game"); return v; }
-function command(r: RoomRegistry, seat: RoomSession, action: PokerAction | { type: "next-hand" }): PokerCommand { const g = view(r, seat).game!; return { matchId: g.id, handNumber: g.handNumber, expectedRevision: g.revision, action }; }
-function send(r: RoomRegistry, seat: RoomSession, action: PokerAction | { type: "next-hand" }, id = "cmd") { return r.executePokerCommand(seat.roomId, seat.seatToken, id, command(r, seat, action)); }
+function command(r: RoomRegistry, seat: RoomSession, action: PokerCommand["action"]): PokerCommand { const g = view(r, seat).game!; return { matchId: g.id, handNumber: g.handNumber, expectedRevision: g.revision, action }; }
+function send(r: RoomRegistry, seat: RoomSession, action: PokerCommand["action"], id = "cmd") { return r.executePokerCommand(seat.roomId, seat.seatToken, id, command(r, seat, action)); }
 describe("texas-holdem server", () => {
   it("supports nine seats, caps capacity and privately projects websocket snapshots", () => {
     const { r, host, seats } = setup(9); const snapshots: PokerRoomView[] = [];
@@ -46,6 +46,8 @@ describe("texas-holdem server", () => {
     expect(view(r, host).game!.phase.kind).toBe("hand-over");
     expect(view(r, host).game!.lastAction?.type).toBe("fold");
     vi.advanceTimersByTime(6000);
+    expect(view(r, host).game!.handNumber).toBe(1);
+    vi.advanceTimersByTime(9000);
     expect(view(r, host).game!.handNumber).toBe(2);
     expect(view(r, host).game!.id).toBe(before.id);
     r.disbandRoom(host.roomId, host.seatToken); vi.advanceTimersByTime(100000); expect(r.roomCount).toBe(0);
@@ -97,4 +99,23 @@ describe("texas-holdem server", () => {
       expect(wrong.json()).toMatchObject({ error: { code: "WRONG_GAME" } });
     } finally { await app.close(); }
   });
+});
+
+it("publishes winner opt-in idempotently without extending the next deal deadline", () => {
+  vi.useFakeTimers();
+  const { r, host, seats } = setup();
+  send(r, host, { type: "fold" });
+  const winner = seats[1]!, before = view(r, winner).game!;
+  expect(() => send(r, host, { type: "show-cards" }, "bad-show")).toThrow();
+  vi.advanceTimersByTime(5000);
+  const c = command(r, winner, { type: "show-cards" });
+  r.executePokerCommand(winner.roomId, winner.seatToken, "show", c);
+  const shown = view(r, host).game!;
+  expect(shown.deadline!.deadlineAt).toBe(before.deadline!.deadlineAt);
+  expect(shown.result!.voluntaryShow!.playerId).toBe(winner.playerId);
+  r.executePokerCommand(winner.roomId, winner.seatToken, "show", c);
+  expect(view(r, host).game!.revision).toBe(shown.revision);
+  vi.advanceTimersByTime(10000);
+  expect(view(r, host).game!.handNumber).toBe(2);
+  expect(() => r.executePokerCommand(winner.roomId, winner.seatToken, "late-show", c)).toThrow();
 });

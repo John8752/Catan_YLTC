@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { shuffledByIndex } from "@catan/game-core/primitives";
-import { createPoker, actPoker, nextPokerHand, freshDeck, PokerError, pokerStandings, validatePokerSettings, DEFAULT_POKER_SETTINGS, POKER_PLAYER_LIMITS, type Card, type PokerState, type PokerSettings } from "@catan/game-core/texas-holdem";
+import { createPoker, showPokerCards, actPoker, nextPokerHand, freshDeck, PokerError, pokerStandings, validatePokerSettings, DEFAULT_POKER_SETTINGS, POKER_PLAYER_LIMITS, type Card, type PokerState, type PokerSettings } from "@catan/game-core/texas-holdem";
 import { projectPoker, type PokerCommand, type PokerRoomView, type PokerSettlementV1 } from "@catan/protocol/texas-holdem";
 import type { RoomBase } from "../../room-base.js";
 import type { MatchRepository } from "../../database/match-repository.js";
@@ -40,8 +40,9 @@ export class PokerRoomGame {
     if (room.appliedCommands.has(key)) return response();
     if (c.expectedRevision !== s.revision || c.handNumber !== s.handNumber) throw new RoomError("STALE_REVISION", "牌桌已更新，请根据当前状态操作");
     if (c.action.type === "next-hand" && playerId !== room.hostPlayerId) throw new RoomError("ONLY_HOST_CAN_START", "只有房主可以提前发下一手");
-    const next = this.translate(() => c.action.type === "next-hand" ? nextPokerHand(s, this.deck()) : actPoker(s, playerId, c.action));
-    this.commit(room, next); room.appliedCommands.add(key); this.sync(room); this.notify(room); return response();
+    const revealDeadline = c.action.type === "show-cards" ? this.timers.get(room.id)?.deadlineAt : undefined;
+    const next = this.translate(() => c.action.type === "next-hand" ? nextPokerHand(s, this.deck()) : c.action.type === "show-cards" ? showPokerCards(s, playerId) : actPoker(s, playerId, c.action));
+    this.commit(room, next); room.appliedCommands.add(key); this.sync(room, revealDeadline); this.notify(room); return response();
   }
   private commit(room: PokerRoomRecord, next: PokerState) {
     if (next.phase.kind === "finished" && room.game?.phase.kind !== "finished" && this.repository) {
@@ -51,13 +52,13 @@ export class PokerRoomGame {
     }
     room.game = next; room.revision++;
   }
-  private sync(room: PokerRoomRecord) {
+  private sync(room: PokerRoomRecord, preservedDeadline?: number) {
     const s = room.game;
     if (!s || s.phase.kind === "finished") { this.cancel(room.id); return; }
     const key = `${s.id}:${s.handNumber}:${s.revision}`;
     if (this.timers.get(room.id)?.key === key) return;
     this.cancel(room.id);
-    const durationMs = s.phase.kind === "hand-over" ? 6000 : room.settings.actionSeconds * 1000;
+    const durationMs = preservedDeadline !== undefined ? Math.max(0, preservedDeadline - this.now()) : s.phase.kind === "hand-over" ? 15000 : room.settings.actionSeconds * 1000;
     const handle = setTimeout(() => {
       const live = this.find(room.id);
       if (!live || live.game !== s || this.timers.get(room.id)?.handle !== handle) return;

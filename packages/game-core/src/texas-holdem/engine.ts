@@ -3,7 +3,7 @@ import { POKER_PLAYER_LIMITS } from "./types.js";
 import { collectPokerBets, settleHand } from "./settlement.js";
 import { requirePoker, validatePokerSettings, type Card, type PokerSettings, type PokerState, type PokerAction, type PokerLegalActions, type Street } from "./types.js";
 
-function copy(s: PokerState): PokerState { return { ...s, events: [], settings: { ...s.settings }, players: s.players.map((p) => ({ ...p, hole: [...p.hole] })), deck: [...s.deck], board: [...s.board] }; }
+function copy(s: PokerState): PokerState { return { ...s, history: [...s.history], events: [], settings: { ...s.settings }, players: s.players.map((p) => ({ ...p, hole: [...p.hole] })), deck: [...s.deck], board: [...s.board] }; }
 function nextSeat(s: PokerState, from: number, predicate: (p: PokerState["players"][number]) => boolean): number {
   for (let n = 1; n <= s.players.length; n++) { const i = (from + n) % s.players.length; if (predicate(s.players[i]!)) return i; }
   throw Error("No eligible seat");
@@ -71,7 +71,7 @@ export function createPoker(id: string, players: readonly { id: string; name: st
   validatePokerSettings(settings);
   requirePoker(players.length >= POKER_PLAYER_LIMITS.min && players.length <= POKER_PLAYER_LIMITS.max && new Set(players.map((p) => p.id)).size === players.length, "INVALID_PLAYERS", "德州扑克需要 2–9 位不同玩家");
   const s: PokerState = { id, revision: 1, settings: { ...settings }, players: players.map((p) => ({ ...p, chips: settings.startingChips, hole: [], folded: false, totalBet: 0, streetBet: 0, lastActedBet: null, startChips: settings.startingChips, eliminatedAt: null, eliminationChips: 0 })), totalChips: players.length * settings.startingChips,
-    handNumber: 1, button: 0, smallBlindSeat: 0, bigBlindSeat: 0, smallBlind: 0, bigBlind: 0, deck: [], cursor: 0, board: [], currentBet: 0, minRaise: 0, phase: { kind: "hand-over" }, result: null, lastAction: null, events: [] };
+    handNumber: 1, button: 0, smallBlindSeat: 0, bigBlindSeat: 0, smallBlind: 0, bigBlind: 0, deck: [], cursor: 0, board: [], currentBet: 0, minRaise: 0, phase: { kind: "hand-over" }, result: null, history: [], lastAction: null, events: [] };
   deal(s, deck); return s;
 }
 export function nextPokerHand(state: PokerState, deck: readonly Card[]): PokerState {
@@ -101,4 +101,21 @@ export function actPoker(state: PokerState, playerId: string, action: PokerActio
   }
   p.lastActedBet = s.currentBet; s.revision++; s.lastAction = { playerId, type: action.type, paid };
   s.events.push({ kind: "action", playerId, action: action.type, paid, total: p.streetBet }); advance(s, i); return s;
+}
+
+/** A fold winner alone may opt in to publishing both cards during settlement. */
+export function canShowPokerCards(s: PokerState, playerId: string): boolean {
+  return s.phase.kind !== "betting" && s.result?.reason === "fold" && !s.result.voluntaryShow
+    && s.result.pots.some((pot) => pot.winnerIds.includes(playerId))
+    && s.players.some((p) => p.id === playerId && !p.folded && p.hole.length === 2);
+}
+export function showPokerCards(state: PokerState, playerId: string): PokerState {
+  requirePoker(canShowPokerCards(state, playerId), "CANNOT_SHOW_CARDS", "只有本手直接收池的赢家可以主动亮牌");
+  const s = copy(state);
+  const result = { ...state.result!, voluntaryShow: { playerId, hole: [...state.players.find((p) => p.id === playerId)!.hole] } };
+  s.result = result;
+  s.history = s.history.map((h) => h.handNumber === s.handNumber ? { ...h, result } : h);
+  s.revision++;
+  s.events = [{ kind: "showdown", playerIds: [playerId] }];
+  return s;
 }

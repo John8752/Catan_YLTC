@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createPoker, actPoker, nextPokerHand, DEFAULT_POKER_SETTINGS, freshDeck, evaluateHand, type PokerState, type PokerAction } from "./index.js";
+import { canShowPokerCards, showPokerCards, createPoker, actPoker, nextPokerHand, DEFAULT_POKER_SETTINGS, freshDeck, evaluateHand, type PokerState, type PokerAction } from "./index.js";
 
 const players = ["a", "b", "c"].map((id) => ({ id, name: id }));
 const settings = { ...DEFAULT_POKER_SETTINGS, handLimit: 2 };
@@ -76,4 +76,36 @@ describe("texas-holdem deterministic rules", () => {
     expect(() => start(2, { handLimit: Infinity })).toThrow();
     expect(() => start(2, { startingChips: 1.5 })).toThrow();
   });
+});
+
+it("retains public hand records across deals without folded cards or deck", () => {
+  let s = start(3);
+  s = act(s, { type: "fold" });
+  while (s.phase.kind === "betting") s = passive(s);
+  expect(s.history).toHaveLength(1);
+  expect(s.history[0]!.result.shown.map((p) => p.playerId)).not.toContain("a");
+  const record = structuredClone(s.history[0]);
+  s = nextPokerHand(s, freshDeck());
+  expect(s.history[0]).toEqual(record);
+  expect(s.result).toBeNull();
+  expect(JSON.stringify(s.history)).not.toMatch(/deck|cursor|burn/);
+});
+
+it("allows only the uncontested winner to reveal, without mutating the prior state", () => {
+  const initial = start(2);
+  expect(() => showPokerCards(initial, "a")).toThrow();
+  const over = act(initial, { type: "fold" });
+  expect(canShowPokerCards(over, "a")).toBe(false);
+  expect(() => showPokerCards(over, "a")).toThrow();
+  expect(canShowPokerCards(over, "b")).toBe(true);
+  const shown = showPokerCards(over, "b");
+  expect(shown.result!.voluntaryShow).toEqual({ playerId: "b", hole: over.players[1]!.hole });
+  expect(shown.history[0]!.result).toEqual(shown.result);
+  expect(over.result!.voluntaryShow).toBeNull();
+  expect(over.history[0]!.result.voluntaryShow).toBeNull();
+  expect(shown.players.map((p) => p.chips)).toEqual(over.players.map((p) => p.chips));
+  expect(() => showPokerCards(shown, "b")).toThrow();
+  expect(() => showPokerCards(nextPokerHand(shown, freshDeck()), "b")).toThrow();
+  const final = act(start(2, { handLimit: 1 }), { type: "fold" });
+  expect(showPokerCards(final, "b").phase.kind).toBe("finished");
 });

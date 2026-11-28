@@ -1,15 +1,17 @@
-import { pokerLegalActions, pokerStandings, type PokerAction, type PokerSettings, type PokerPhase, type Card, type PokerLegalActions, type PokerState, type HandResult } from "@catan/game-core/texas-holdem";
+import { evaluateHand, HAND_NAMES, canShowPokerCards, pokerLegalActions, pokerStandings, type PokerAction, type PokerSettings, type PokerPhase, type Card, type PokerLegalActions, type PokerState, type HandResult } from "@catan/game-core/texas-holdem";
 import type { RoomBaseView } from "../platform/room-base.js";
 import type { PokerEvent } from "@catan/game-core/texas-holdem";
 export type PokerEffect = PokerEvent & { id: string };
 export type { Card, PokerAction, PokerSettings, PokerLegalActions } from "@catan/game-core/texas-holdem";
 export { DEFAULT_POKER_SETTINGS, HAND_NAMES, RANKS, SUITS } from "@catan/game-core/texas-holdem";
-export interface PokerCommand { matchId: string; handNumber: number; expectedRevision: number; action: PokerAction | { type: "next-hand" } }
+export interface PokerCommand { matchId: string; handNumber: number; expectedRevision: number; action: PokerAction | { type: "next-hand" } | { type: "show-cards" } }
 export interface PokerCommandRequest { seatToken: string; commandId: string; command: PokerCommand }
 export interface PokerSettingsRequest extends PokerSettings { seatToken: string; expectedRevision: number }
 export interface PokerDeadline { deadlineAt: number; serverNow: number; durationMs: number }
 export interface PokerView {
-  id: string; you: { id: string }; revision: number; handNumber: number; phase: PokerPhase; board: Card[];
+  canShowCards: boolean;
+  history: { handNumber: number; board: Card[]; result: HandResult }[];
+  id: string; you: { id: string; handName: string | null }; revision: number; handNumber: number; phase: PokerPhase; board: Card[];
   players: { id: string; name: string; chips: number; hole: Card[] | null; cardCount: number; folded: boolean; totalBet: number; streetBet: number; eliminated: boolean }[];
   buttonId: string; smallBlindId: string; bigBlindId: string; smallBlind: number; bigBlind: number;
   pot: number; currentBet: number; legal: PokerLegalActions; deadline: PokerDeadline | null; result: HandResult | null;
@@ -18,13 +20,20 @@ export interface PokerView {
 export interface PokerRoomView extends RoomBaseView { gameId: "texas-holdem"; settings: PokerSettings; game: PokerView | null }
 export interface PokerSettlementV1 { mode: PokerSettings["mode"]; completedHands: number; startingChips: number; standings: ReturnType<typeof pokerStandings> }
 export function projectPoker(s: PokerState, viewerId: string, deadline: PokerDeadline | null = null): PokerView {
+  const own = s.players.find((p) => p.id === viewerId);
+  let handName: string | null = null;
+  if (own?.hole.length === 2) {
+    if (s.board.length >= 3) handName = HAND_NAMES[evaluateHand([...own.hole, ...s.board]).category]!;
+    else if (own.hole[0]![0] === own.hole[1]![0]) handName = "手对";
+  }
   // Whitelist the wire shape. Never spread core state or a core player into a projection.
   const revealed = new Set(s.result?.shown.map((p) => p.playerId) ?? []);
-  return { id: s.id, you: { id: viewerId }, revision: s.revision, handNumber: s.handNumber, phase: { ...s.phase }, board: [...s.board],
+  if (s.result?.voluntaryShow) revealed.add(s.result.voluntaryShow.playerId);
+  return { canShowCards: canShowPokerCards(s, viewerId), history: s.history.map((h) => ({ handNumber: h.handNumber, board: [...h.board], result: copyHandResult(h.result) })), id: s.id, you: { id: viewerId, handName }, revision: s.revision, handNumber: s.handNumber, phase: { ...s.phase }, board: [...s.board],
     players: s.players.map((p) => ({ id: p.id, name: p.name, chips: p.chips, hole: p.id === viewerId || revealed.has(p.id) ? [...p.hole] : null, cardCount: p.hole.length, folded: p.folded, totalBet: p.totalBet, streetBet: p.streetBet, eliminated: p.eliminatedAt !== null })),
     buttonId: s.players[s.button]!.id, smallBlindId: s.players[s.smallBlindSeat]!.id, bigBlindId: s.players[s.bigBlindSeat]!.id, smallBlind: s.smallBlind, bigBlind: s.bigBlind,
     pot: s.players.reduce((n, p) => n + p.totalBet, 0), currentBet: s.currentBet, legal: pokerLegalActions(s, viewerId), deadline,
-    result: s.result ? { reason: s.result.reason, pots: s.result.pots.map((p) => ({ ...p, eligibleIds: [...p.eligibleIds], winnerIds: [...p.winnerIds], shares: p.shares.map((a) => ({ ...a })) })), refunds: s.result.refunds.map((r) => ({ ...r })), shown: s.result.shown.map((p) => ({ playerId: p.playerId, hole: [...p.hole], rank: { ...p.rank, cards: [...p.rank.cards] } })) } : null,
+    result: s.result ? copyHandResult(s.result) : null,
     standings: pokerStandings(s), lastAction: s.lastAction ? { ...s.lastAction } : null,
     effects: s.events.map((event, i) => {
       const id = `${s.id}:${s.revision}:${i}`;
@@ -37,3 +46,5 @@ export function projectPoker(s: PokerState, viewerId: string, deadline: PokerDea
       }
     }) };
 }
+
+function copyHandResult(r: HandResult): HandResult { return { voluntaryShow: r.voluntaryShow ? { playerId: r.voluntaryShow.playerId, hole: [...r.voluntaryShow.hole] } : null, reason: r.reason, pots: r.pots.map((p) => ({ ...p, eligibleIds: [...p.eligibleIds], winnerIds: [...p.winnerIds], shares: p.shares.map((a) => ({ ...a })) })), refunds: r.refunds.map((r) => ({ ...r })), shown: r.shown.map((p) => ({ playerId: p.playerId, hole: [...p.hole], rank: { ...p.rank, cards: [...p.rank.cards] } })) }; }

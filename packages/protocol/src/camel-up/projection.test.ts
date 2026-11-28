@@ -16,3 +16,13 @@ it("projects own secret bets only, and supplies server-computed actions to the a
   state.phase = { kind: "finished", winnerIds: ["a"] };
   expect(projectCamelUp(state, "b").revealedFinishBets).toHaveLength(1);
 });
+it("projects a detached public tile movement receipt to every player", () => {
+  const state = createCamelUp("m", ["a", "b", "c"].map(id => ({ id, name: id })), { positions: [1, 2, 3, 1, 2], order: RACING_CAMELS, crazyPositions: [1, 2] });
+  state.tiles = [{ playerId:"c", space:4, side:"boo" }];
+  const next = executeCamelUp(state,"a",{type:"roll",matchId:"m",expectedRevision:0},{die:"blue",value:3,crazy:"black"});
+  const a = projectCamelUp(next,"a"), b = projectCamelUp(next,"b");
+  expect(a.lastRoll?.movement).toEqual(b.lastRoll?.movement);
+  expect(a.lastRoll?.movement.tile).toEqual(state.tiles[0]);
+  b.lastRoll!.movement.carried.length = 0;
+  expect(next.lastRoll!.movement.carried.length).toBeGreaterThan(0);
+});

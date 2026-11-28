@@ -33,8 +33,10 @@ export function moveCamel(state: CamelState, roll: RollInput): boolean {
       to += direction * (underneath ? -1 : 1);
     }
   }
+  const landing = from + direction * roll.value;
+  const tile = landing >= 1 && landing <= 16 ? state.tiles.find(t => t.space === landing) ?? null : null;
   const destination = state.stacks[to] ?? [];
   state.stacks[to] = underneath ? [...moving, ...destination] : [...destination, ...moving];
-  state.lastRoll = { ...roll, camel, from, to };
+  state.lastRoll = { ...roll, camel, from, to, movement: { carried: [...moving], landing, tile: tile ? { ...tile } : null, underneath } };
   return to > 16 || to < 1;
 }

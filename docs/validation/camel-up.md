@@ -89,3 +89,40 @@ Camel-up web presentation now waits 650ms for the die and advances along the pro
 Validation: `pnpm validate:camel-up --layer web` passed (typecheck, four game tests, architecture and insecure-context guards). `pnpm test:e2e:camel-up --grep 'three seats place'` passed in desktop Chromium, including movement start/end and reconnect. Physical devices and iOS Safari were not tested.
 
 `pnpm test:e2e:camel-up --grep 'portrait action film'` also passed in Chromium using the repository's first primary phone case (iPhone 16 portrait full-canvas, 393×852 CSS px).
+
+## 骰子分镜与观众牌过程（本地，未部署）
+
+- 骰子依次摇动 600ms、滚出 600ms、停稳展示 500ms，然后整叠按每格 420ms 移动。骰子每个结果的上表面点数由服务器回执设定，结果保留到移动完成。
+- 核心增加公开的 `lastRoll.movement` 回执，记录携带成员、骰子落点、触发牌与落底标记，保留原有最终位置和计分规则。赛段清牌后仍可展示踩牌过程。
+- 骆驼先停在观众牌上 600ms，牌面强调并显示牌主人 +1 金币，再走额外一格。倒彩回原格、逆向骆驼和落底叠放均有确定性回归。
+- 连续公开动作在浏览器排队，最新规则状态仍用于提交；快照/重连取消队列并直接建立位置基线。减少动态偏好直接显示结果和最终位置。
+- 范围：仅 camel-up 的 core → protocol → server → web 及其浏览器用例；未触发其他游戏玩法回归。
+
+验证命令与结果：
+
+- `pnpm validate:camel-up`：通过，包含 16 个核心、3 个协议、4 个服务器、12 个网页测试及类型/静态检查。
+- `pnpm test:e2e:camel-up --grep 'three seats place|tile detour|reduced-motion roll'`：6 项通过，覆盖三人联网、重连、减少动态效果、桌面/手机的欢呼及倒彩。
+- `pnpm test:e2e:camel-up --grep 'roll has readable'`：桌面及四个主要手机竖屏视口；截图逐项检查骰子、提示和溢出。
+- 浏览器引擎为 Chromium；手机矩阵为 iPhone 16 393×852 / 393×659、iPhone 16 Pro Max 440×956 / 440×763 CSS px，DPR 3。未做真机或 iOS Safari 验证。
+- 初轮旧三人测试在真实时间中等待短暂移动状态出现失败，改由专用可控时钟用例验证阶段顺序；三人测试保留联网、重连、终局和再开验证，并已单独重跑通过。
+
+仅本地修改与预览，未推送、未部署。
+
+## 轮次与移动音效（本地，未部署）
+
+- 使用 Web Audio 本地合成轻提示：轮到自己时双音提示，每个移动步伐（包括观众牌额外一步）一组双蹄声。音效由已接受的回合变化及实际动画帧触发，停骰期间不播放蹄声。
+- 首次点击后解锁音频；顶部音效按钮可随时静音，开关用 `localStorage` 记忆。静音会压低已排程音符，隐藏页面不播放；快照和重连不响旧提示。未支持 AudioContext 的浏览器保持正常游戏。
+- `pnpm validate:camel-up --layer web` 通过：16 个网页测试、类型检查和静态安全检查。
+- `pnpm test:e2e:camel-up --grep 'sound unlock.*desktop'` 与 `pnpm test:e2e:camel-up --grep 'sound unlock.*iPhone'` 各 1 项通过：六人桌、真实 AudioContext 解锁、逐步蹄声、轮到本人的提示、静音及刷新记忆。
+- 本次按钮只用 Chromium 桌面与 iPhone 16 393×659 CSS px 浏览器区域模拟验收，检查无横向溢出；没有做真实扬声器听感或物理 iPhone/Safari 验证。
+- 用同一音效实现经 Chromium OfflineAudioContext 导出了 2.6 秒试听（先轮次提示，再三个步伐），峰值约 0.071，无数字削波。
+
+## 砂岩场景与起终点门验证
+
+门的中心取第 16 与第 1 格中点，横向轴与跨界行进方向正交；场景与 SVG 兼容模式移除椰子树、旧绿洲背景，加入程序化砂岩狮身人面像。颜色仍用于区分骆驼棋子。
+
+- `pnpm validate:camel-up --layer web` 通过：17 个网页测试、类型与静态检查。
+- `pnpm test:e2e:camel-up --grep 'sandstone sphinx|3D camera controls|seven-camel stack'` 8 项通过；雕像面部细节修订后，`pnpm test:e2e:camel-up --grep 'sandstone sphinx'` 5 项重跑通过。
+- 覆盖 Chromium 桌面和 iPhone 16 / Pro Max 四个主要竖屏全画布及浏览器区域，截图检查门、格号、雕像及溢出；相机旋转/缩放、七层骆驼与 WebGL 丢失后的兼容操作通过。没有做真机/iOS Safari 验证。
+- 发布前执行 `pnpm validate:camel-up --build`，作用域为 camel-up 的核心、协议、服务器和网页，生产构建通过。
+- 结算弹窗方案已取消，没有包含在本次改动中。

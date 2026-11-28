@@ -1,7 +1,8 @@
+import { camelDelta } from "../../../packages/protocol/src/camel-up/stream.js";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import type { CamelRoomView } from "@catan/protocol/camel-up";
 import type { RoomSession } from "@catan/protocol/platform";
-import { createCamelUp, RACING_CAMELS } from "../../../packages/game-core/src/camel-up/index.js";
+import { createCamelUp, executeCamelUp, RACING_CAMELS } from "../../../packages/game-core/src/camel-up/index.js";
 import { projectCamelUp } from "../../../packages/protocol/src/camel-up/index.js";
 import { primaryPhoneCases, iPhone14BrowserAreaCase, type ViewportCase } from "../viewport-cases.js";
 async function table(request: APIRequestContext, count = 3) {
@@ -44,8 +45,6 @@ test("three seats place private bets, reconnect, finish and replay", async ({ br
     expect((await snapshot(other, seats[1]!)).game?.ownFinishBets).toEqual([]);
     await other.getByRole("button", { name: "领取绿驼赛段票" }).click();
     await tabs[2]!.page.getByRole("button", { name: /摇动金字塔/ }).click();
-    await expect(host.getByTestId("three-arena")).toHaveAttribute("data-moving", "true");
-    await expect(host.getByTestId("three-arena")).toHaveAttribute("data-moving", "false", { timeout: 8000 });
     await host.reload(); await expect(host.getByText("暗投冠军 · 蓝驼", { exact: true })).toBeVisible();
     await expect(host.locator("[data-camel-feedback]")).toHaveCount(0);
     await expect(host.getByTestId("three-arena")).toHaveAttribute("data-renderer", "three");
@@ -148,4 +147,160 @@ test("portrait action film covers rolls, tickets, private bets, tiles, partnersh
     }
     expect(room.game!.leg).toBe(2); await page.screenshot({ path: info.outputPath("phone-polished.png"), scale: "css" });
   } finally { await context.close(); if (video) await video.saveAs(info.outputPath("phone-actions.webm")); }
+});
+
+for (const viewport of [null, ...primaryPhoneCases]) test(`roll has readable shake, tumble, result and travel · ${viewport?.name ?? "desktop"}`, async ({ browser, request }, info) => {
+  const seats = await table(request), hostSeat = seats[0]!;
+  const { context, page } = await seatPage(browser, hostSeat, viewport?.options ?? {});
+  try {
+    await page.getByRole("button", { name: "开始骆驼大赛", exact: true }).click();
+    const arena = page.getByTestId("three-arena");
+    await expect(arena).toHaveAttribute("data-renderer", "three");
+    await expect(arena).toHaveAttribute("data-moving", "false");
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 100));
+    await page.getByRole("button", { name: /摇动金字塔/ }).click();
+    const feedback = page.locator("[data-camel-feedback=roll]");
+    await expect(feedback).toHaveAttribute("data-roll-stage", "shaking");
+    await expect(arena).toHaveAttribute("data-moving", "false");
+    await page.clock.runFor(650);
+    await expect(feedback).toHaveAttribute("data-roll-stage", "rolling");
+    await expect(arena).toHaveAttribute("data-moving", "false");
+    await page.clock.runFor(600);
+    await expect(feedback).toHaveAttribute("data-roll-stage", "result");
+    const room = await snapshot(page, hostSeat), roll = room.game!.lastRoll!;
+    await expect(arena).toHaveAttribute("data-die-value", String(roll.value));
+    await expect(feedback).toContainText(`${roll.value} 格`);
+    await page.screenshot({ path: info.outputPath("settled-die.png"), scale: "css" });
+    await page.clock.runFor(500);
+    await expect(arena).toHaveAttribute("data-moving", "true");
+    await page.clock.fastForward(10000);
+    await expect(arena).toHaveAttribute("data-moving", "false");
+    await expect(feedback).toHaveCount(0, { timeout: 8000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { await context.close(); }
+});
+
+test("reduced-motion roll shows the result immediately and reconnect does not replay it", async ({ browser, request }) => {
+  const seats = await table(request), seat = seats[0]!;
+  const { context, page } = await seatPage(browser, seat, { reducedMotion: "reduce" });
+  try {
+    await page.getByRole("button", { name: "开始骆驼大赛", exact: true }).click();
+    const arena = page.getByTestId("three-arena");
+    await expect(arena).toHaveAttribute("data-renderer", "three");
+    await page.getByRole("button", { name: /摇动金字塔/ }).click();
+    await expect(page.locator("[data-camel-feedback=roll]")).toHaveAttribute("data-roll-stage", "result");
+    await expect(arena).toHaveAttribute("data-moving", "false");
+    await page.reload();
+    await expect(arena).toHaveAttribute("data-renderer", "three");
+    await expect(page.locator("[data-camel-feedback]")).toHaveCount(0);
+    await expect(arena).toHaveAttribute("data-roll-stage", "idle");
+  } finally { await context.close(); }
+});
+
+for (const viewport of [null, primaryPhoneCases.find(v => v.name === "iPhone 16 portrait browser-area @primary-phone")!]) for (const side of ["cheer", "boo"] as const)
+  test(`tile detour visibly pauses then ${side} stacks · ${viewport?.name ?? "desktop"}`, async ({ browser, request }, info) => {
+    const seats = await table(request), seat = seats[0]!;
+    const state = createCamelUp("tile-animation", seats.map(s => ({id:s.playerId,name:s.room.members.find(m=>m.id===s.playerId)!.name})), {positions:[1,2,3,1,2],order:RACING_CAMELS,crazyPositions:[1,2]});
+    state.stacks = {2:["blue","green"],3:["yellow"],5:["red","purple"],15:["black","white"]};
+    state.tiles = [{playerId:seats[2]!.playerId,space:4,side}];
+    const next = executeCamelUp(state,seat.playerId,{type:"roll",matchId:state.id,expectedRevision:0},{die:"blue",value:2,crazy:"black"});
+    const before: CamelRoomView = {...seats.at(-1)!.room, revision:100,matchId:state.id,game:projectCamelUp(state,seat.playerId)};
+    const after: CamelRoomView = {...before,revision:101,game:projectCamelUp(next,seat.playerId)};
+    const context = await browser.newContext(viewport?.options ?? {});
+    await context.addInitScript(s=>localStorage.setItem("catan-yltc-seat",JSON.stringify(s)),{roomId:seat.roomId,playerId:seat.playerId,seatToken:seat.seatToken});
+    const page = await context.newPage(); let broadcast: ((message:string)=>void) | undefined;
+    await page.route(`**/api/rooms/${seat.roomId}?*`,route=>route.fulfill({json:before}));
+    await page.routeWebSocket("**/ws?*",socket=>{broadcast=message=>socket.send(message);socket.send(JSON.stringify({type:"room_state",room:before}));});
+    try {
+      await page.goto("/"); const arena = page.getByTestId("three-arena");
+      await expect(arena).toHaveAttribute("data-renderer","three");
+      await page.clock.install(); await page.clock.pauseAt(new Date(Date.now()+100));
+      broadcast!(JSON.stringify(camelDelta(before,after)));
+      const feedback = page.locator("[data-camel-feedback=roll]");
+      await expect(feedback).toHaveAttribute("data-roll-stage","shaking");
+      await page.clock.runFor(1700+840+50);
+      await expect(arena).toHaveAttribute("data-tile-stage","triggered");
+      await expect(arena).toHaveAttribute("data-moving-space","4");
+      await expect(feedback).toContainText(side === "boo" ? "倒彩 · 退回 1 格，落到叠底" : "欢呼 · 再走 1 格");
+      await expect(feedback).toContainText("+1 金币");
+      await page.screenshot({path:info.outputPath("tile-hit.png"),scale:"css"});
+      await page.clock.runFor(700);
+      const space = Number(await arena.getAttribute("data-moving-space"));
+      expect(space).toBeGreaterThan(side === "boo" ? 3 : 4); expect(space).toBeLessThan(side === "boo" ? 4 : 5);
+      await page.clock.runFor(300);
+      await expect(arena).toHaveAttribute("data-stack-settled","true");
+      await expect(arena).toHaveAttribute("data-moving-space",side === "boo" ? "3" : "5");
+      await page.screenshot({path:info.outputPath("tile-landed.png"),scale:"css"});
+      expect(next.stacks[side === "boo" ? 3 : 5]).toEqual(side === "boo" ? ["blue","green","yellow"] : ["red","purple","blue","green"]);
+    } finally { await context.close(); }
+  });
+
+for (const viewport of [null, primaryPhoneCases.find(v=>v.name === "iPhone 16 portrait browser-area @primary-phone")!])
+  test(`sound unlock, hoofbeats and mute persist · ${viewport?.name ?? "desktop"}`, async ({browser,request},info)=>{
+    const seats=await table(request,6),seat=seats[0]!;
+    const {context,page}=await seatPage(browser,seat,viewport?.options ?? {});
+    try {
+      await page.evaluate(()=>{
+        const original=AudioContext.prototype.createOscillator;
+        AudioContext.prototype.createOscillator=function(){
+          const oscillator=original.call(this),start=oscillator.start.bind(oscillator);
+          oscillator.start=(when?:number)=>{document.documentElement.dataset.audioNotes=String(Number(document.documentElement.dataset.audioNotes ?? 0)+1);start(when);};
+          return oscillator;
+        };
+      });
+      await page.getByRole("button",{name:"开始骆驼大赛",exact:true}).click();
+      const initialSound=page.getByRole("button",{name:"开启音效",exact:true});
+      await expect(initialSound).toBeVisible(); await initialSound.click();
+      await expect(page.getByRole("button",{name:"关闭音效",exact:true})).toBeVisible();
+      const arena=page.getByTestId("three-arena");await expect(arena).toHaveAttribute("data-renderer","three");
+      await page.clock.install();await page.clock.pauseAt(new Date(Date.now()+100));
+      const before=await page.evaluate(()=>Number(document.documentElement.dataset.audioNotes ?? 0));
+      await page.getByRole("button",{name:/摇动金字塔/}).click();
+      await page.clock.runFor(1200);
+      expect(await page.evaluate(()=>Number(document.documentElement.dataset.audioNotes ?? 0))).toBe(before);
+      await page.clock.runFor(600);
+      expect(await page.evaluate(()=>Number(document.documentElement.dataset.audioNotes ?? 0))).toBe(before+2);
+      await page.getByRole("button",{name:"关闭音效",exact:true}).click();
+      const muted=await page.evaluate(()=>Number(document.documentElement.dataset.audioNotes ?? 0));
+      await page.clock.runFor(1500);
+      expect(await page.evaluate(()=>Number(document.documentElement.dataset.audioNotes ?? 0))).toBe(muted);
+      expect(await page.evaluate(()=>localStorage.getItem("yltc-camel-up-sound"))).toBe("off");
+      await page.clock.fastForward(10000);
+      await page.getByRole("button",{name:"开启音效",exact:true}).click();
+      for(let i=0;i<5;i++) {
+        const room=await snapshot(page,seat),activeId=room.game!.phase.kind === "racing" ? room.game!.phase.activePlayerId : "";
+        const active=seats.find(s=>s.playerId===activeId)!,view=await snapshot(page,active);
+        const response=await request.post(`/api/rooms/${seat.roomId}/camel-up/commands`,{data:{seatToken:active.seatToken,commandId:`audio-ticket-${i}`,command:{type:"ticket",camel:view.game!.legal.tickets[0]!.camel,matchId:room.matchId,expectedRevision:room.game!.revision}}});
+        expect(response.ok()).toBe(true);
+      }
+      await expect(page.getByRole("heading",{name:"轮到你了",exact:true})).toBeVisible();
+      expect(await page.evaluate(()=>Number(document.documentElement.dataset.audioNotes ?? 0))).toBe(muted+2);
+      await page.getByRole("button",{name:"关闭音效",exact:true}).click();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      await page.screenshot({path:info.outputPath("sound-control.png"),scale:"css"});
+      await page.clock.resume();
+      await page.reload();await expect(page.getByRole("button",{name:"开启音效",exact:true})).toBeVisible();
+    } finally {await context.close();}
+  });
+
+for (const viewport of [null,...primaryPhoneCases]) test(`sandstone sphinx and 16-1 finish boundary · ${viewport?.name ?? "desktop"}`,async({browser,request},info)=>{
+  const seats=await table(request,6),seat=seats[0]!;
+  const state=createCamelUp("desert-preview",seats.map(s=>({id:s.playerId,name:s.room.members.find(m=>m.id===s.playerId)!.name})),{positions:[1,2,3,1,2],order:RACING_CAMELS,crazyPositions:[1,2]});
+  state.stacks={2:["blue","green"],4:["red"],7:["yellow","purple"],14:["black"],15:["white"]};
+  const fixture:CamelRoomView={...seats.at(-1)!.room,revision:999,matchId:state.id,game:projectCamelUp(state,seat.playerId)};
+  const {context,page}=await seatPage(browser,seat,viewport?.options ?? {},fixture);
+  try {
+    const arena=page.getByTestId("three-arena"),canvas=arena.locator("canvas");
+    await expect(arena).toHaveAttribute("data-renderer","three");
+    await expect(canvas).toHaveAttribute("aria-label",/起终点门位于16与1之间.*狮身人面像/);
+    await expect(page.locator('img[src*="desert-arena.png"]')).toHaveCount(0);
+    await expect(arena).toHaveAttribute("data-moving","false");
+    await canvas.screenshot({path:info.outputPath("sandstone-arena.png"),scale:"css"});
+    await page.screenshot({path:info.outputPath("sandstone-table.png"),scale:"css",fullPage:!viewport});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    if(viewport) {
+      const dock=await page.getByLabel("底部行动区").boundingBox();expect(dock!.y+dock!.height).toBeLessThanOrEqual(viewport.height+1);
+    }
+  } finally {await context.close();}
 });

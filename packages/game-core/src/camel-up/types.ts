@@ -23,7 +23,7 @@ export interface CamelState {
   /** Index is the unwrapped track position. Each stack is bottom to top. */
   stacks: Record<number, Camel[]>;
   remainingDice: Die[]; rolls: RollInput[]; tiles: SpectatorTile[];
-  finishBets: FinishBet[]; lastRoll: (RollInput & { camel: Camel; from: number; to: number }) | null;
+  finishBets: FinishBet[]; lastRoll: (RollInput & { camel: Camel; from: number; to: number; movement: { carried: Camel[]; landing: number; tile: SpectatorTile | null; underneath: boolean } }) | null;
   lastLeg: LegResult | null;
   effect: CamelEffect | null;
   /** Bounded public action text; hidden bet colours never enter it. */

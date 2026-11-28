@@ -1,18 +1,36 @@
 import { useEffect, useRef, useState } from "react";
 import type { CamelGameView } from "@catan/protocol/camel-up";
-/** New snapshots establish a baseline; only the next live action gets transient feedback. */
-export function useRaceFeedback(game: CamelGameView | null, snapshotEpoch: number) {
-  const [effect, setEffect] = useState<CamelGameView["effect"]>(null);
-  const seen = useRef<{ id: string; revision: number; epoch: number } | null>(null);
+import { playbackDuration } from "./roll-timeline.js";
+interface Playback { game: CamelGameView | null; effect: CamelGameView["effect"] }
+/** Queue public live views; snapshots cancel playback and establish a new baseline. */
+export function useRacePlayback(game: CamelGameView | null, snapshotEpoch: number) {
+  const [baseline, setBaseline] = useState(0);
+  const [playback, setPlayback] = useState<Playback>({ game, effect: null });
+  const seen = useRef<{ game: CamelGameView; epoch: number } | null>(null);
+  const queue = useRef<{ game: CamelGameView; duration: number }[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     const previous = seen.current;
-    if (!game) { seen.current = null; setEffect(null); return; }
-    seen.current = { id: game.id, revision: game.revision, epoch: snapshotEpoch };
-    if (!previous || previous.id !== game.id || previous.epoch !== snapshotEpoch || game.revision !== previous.revision + 1) { if (!previous || previous.revision !== game.revision || previous.epoch !== snapshotEpoch) setEffect(null); return; }
-    if (timer.current) clearTimeout(timer.current);
-    setEffect(game.effect); timer.current = setTimeout(() => setEffect(null), game.effect?.legEnded ? 3400 : 2200);
+    seen.current = game ? { game, epoch: snapshotEpoch } : null;
+    const reset = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null; queue.current = []; setBaseline(value => value + 1); setPlayback({ game, effect: null });
+    };
+    if (!game || !previous || previous.game.id !== game.id || previous.epoch !== snapshotEpoch) { reset(); return; }
+    if (game.revision === previous.game.revision) return;
+    if (game.revision !== previous.game.revision + 1) { reset(); return; }
+    queue.current.push({ game, duration: playbackDuration(previous.game, game) });
+    function advance() {
+      const next = queue.current.shift();
+      if (!next) { timer.current = null; setPlayback(p => ({ ...p, effect: null })); return; }
+      setPlayback({ game: next.game, effect: next.game.effect });
+      timer.current = setTimeout(advance, next.duration);
+    }
+    if (!timer.current) advance();
   }, [game, snapshotEpoch]);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  return effect;
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); queue.current = []; }, []);
+  return { ...playback, baseline };
+}
+export function useRaceFeedback(game: CamelGameView | null, snapshotEpoch: number) {
+  return useRacePlayback(game, snapshotEpoch).effect;
 }

@@ -10,12 +10,14 @@ import { RaceActions, type RaceActionMode } from "./RaceActions.js";
 import { RaceBoard } from "./RaceBoard.js";
 import { CamelPiece } from "./CamelPiece.js";
 interface Props {
+  soundControl: ReactNode; onStep: () => void;
+  boardEpoch: number; boardGame: CamelGameView;
   effect: CamelGameView["effect"]; game: CamelGameView; playerId: string; roomMenu: ReactNode; rules: ReactNode; busy: boolean; error: string | null;
   connectionState: "connecting" | "live" | "offline"; onAction: (action: CamelAction) => void;
   tileMode: "cheer" | "boo" | null; onTileMode: (mode: "cheer" | "boo" | null) => void;
 }
 /** The Catan surface pattern: compact seats, fitted board, always-reachable bottom dock. */
-export function MobileRaceTable({ effect, game, playerId, roomMenu, rules, busy, error, connectionState, onAction, tileMode, onTileMode }: Props) {
+export function MobileRaceTable({ soundControl, onStep, boardEpoch, boardGame, effect, game, playerId, roomMenu, rules, busy, error, connectionState, onAction, tileMode, onTileMode }: Props) {
   const [mode, setMode] = useState<RaceActionMode | null>(null);
   const activeId = game.phase.kind === "racing" ? game.phase.activePlayerId : null;
   const activeName = game.players.find(p => p.id === activeId)?.name;
@@ -25,14 +27,14 @@ export function MobileRaceTable({ effect, game, playerId, roomMenu, rules, busy,
   function submit(action: CamelAction) { if (!available) return; setMode(null); onAction(action); }
   return <main aria-label="骆驼大赛手机桌面" className="camel-font grid h-dvh min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-1.5 overflow-hidden bg-[#153b3d] p-[max(.35rem,env(safe-area-inset-top),env(safe-area-inset-left),env(safe-area-inset-right))] pb-[max(.35rem,env(safe-area-inset-bottom))] text-[#f8edce] selection:bg-[#e3b557] selection:text-[#173a39]">
     <header className="grid min-w-0 gap-1.5">
-      <div className="flex min-w-0 items-center justify-between gap-2 px-1"><div><h1 className="mb-0 text-lg font-semibold">骆驼大赛<span className="ml-2 font-sans text-sm font-normal text-[#e2c689]">第 {game.leg} 段</span></h1><p className="mb-0 text-sm text-[#c5d3c5]">{connectionState === "live" ? `本段已出 ${game.rolls.length} / 5 骰` : connectionState === "connecting" ? "正在连接赛场…" : "离线 · 正在自动重连…"}</p></div><div className="flex shrink-0 items-center">{roomMenu}{rules}</div></div>
+      <div className="flex min-w-0 items-center justify-between gap-2 px-1"><div><h1 className="mb-0 text-lg font-semibold">骆驼大赛<span className="ml-2 font-sans text-sm font-normal text-[#e2c689]">第 {game.leg} 段</span></h1><p className="mb-0 text-sm text-[#c5d3c5]">{connectionState === "live" ? `本段已出 ${game.rolls.length} / 5 骰` : connectionState === "connecting" ? "正在连接赛场…" : "离线 · 正在自动重连…"}</p></div><div className="flex shrink-0 items-center">{soundControl}{roomMenu}{rules}</div></div>
       <ol className="grid grid-flow-col auto-cols-fr gap-1" aria-label="座位顺序">{game.players.map(p => <li key={p.id} aria-label={`${p.name}，${p.coins} 金币${p.id === activeId ? "，当前行动" : ""}`} className={cn("min-w-0 rounded-lg border border-white/15 bg-white/5 px-1 py-1.5 text-center", p.id === activeId && "border-[#e7bb67] bg-[#31594c]")}>
         <span title={p.name} className="block truncate text-sm font-medium">{p.id === playerId ? "你" : Array.from(p.name).slice(0, 3).join("")}</span><span className="block text-sm tabular-nums text-[#e5cd92]">{p.coins} 金币</span>
       </li>)}</ol>
       <div className="grid grid-cols-6 gap-1" aria-label="本段骰子">{DICE.map(die => { const roll = game.rolls.find(r => r.die === die); return <span key={die} className={cn("rounded px-1 py-1 text-center text-sm", roll ? "bg-[#e2bc71] font-semibold text-[#213c36]" : "bg-white/5 text-[#d0dacb]")}>{CAMEL_NAMES[die].slice(0, 1)} · {roll?.value ?? "未"}</span>; })}</div>
     </header>
     <section aria-label="赛场" className="flex min-h-0 min-w-0 flex-col gap-1.5">
-      <div className="min-h-0 flex-1"><RaceBoard effect={effect} fit game={game} tileSpaces={tileMode && available ? game.legal.tileSpaces : []} {...(tileMode && available ? { onSpace: (space: number) => submit({ type: "tile", space, side: tileMode }) } : {})} /></div>
+      <div className="min-h-0 flex-1"><RaceBoard onStep={onStep} key={boardEpoch} effect={effect} fit game={boardGame} tileSpaces={tileMode && available ? game.legal.tileSpaces : []} {...(tileMode && available ? { onSpace: (space: number) => submit({ type: "tile", space, side: tileMode }) } : {})} /></div>
       <ol aria-label="当前排名" className="grid shrink-0 grid-cols-5 gap-1">{game.ranking.map((camel, index) => <li key={camel} className="flex min-w-0 items-center justify-center gap-0.5 rounded-md bg-[#0c2f31] px-0.5 py-1"><span className="text-sm tabular-nums text-[#e5cd92]">{index + 1}</span><CamelPiece camel={camel} className="h-7 w-7 shrink-0" /><span className="text-sm">{CAMEL_NAMES[camel].slice(0, 1)}</span></li>)}</ol>
     </section>
     <footer aria-label="底部行动区" className="grid shrink-0 gap-2 rounded-xl bg-[#f8f5e9] p-3 text-[#263e35]">

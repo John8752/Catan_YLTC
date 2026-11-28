@@ -118,3 +118,19 @@ describe("camel-up deterministic second-edition rules", () => {
     }
   });
 });
+
+it("records the public die landing and boo detour even when the final space is unchanged", () => {
+  const s = game(); s.stacks = { 2: ["blue", "green"], 8: ["yellow", "red", "purple"], 15: ["black", "white"] };
+  s.tiles = [{ playerId: "p2", space: 3, side: "boo" }];
+  const n = act(s, { type: "roll" }, { die: "blue", value: 1, crazy: "black" });
+  expect(n.lastRoll).toMatchObject({ from: 2, to: 2, movement: { carried: ["blue", "green"], landing: 3, tile: s.tiles[0], underneath: true } });
+});
+it.each(["cheer", "boo"] as const)("records reverse-camel %s tile travel and preserves the receipt after leg cleanup", side => {
+  const s = game(); s.stacks = { 8: ["black", "blue"], 13: ["white"], 2: ["green", "yellow", "red", "purple"] };
+  s.tiles = [{ playerId: "p2", space: 6, side }];
+  s.rolls = RACING_CAMELS.slice(0, 4).map(die => ({ die, value: 1 as const, crazy: "black" as const }));
+  s.remainingDice = ["grey", "purple"];
+  const n = act(s, { type: "roll" }, { die: "grey", value: 2, crazy: "black" });
+  expect(n.tiles).toEqual([]);
+  expect(n.lastRoll).toMatchObject({from:8,to:side === "boo" ? 7 : 5,movement:{landing:6,carried:["black","blue"],tile:s.tiles[0],underneath:side === "boo"}});
+});

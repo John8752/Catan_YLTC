@@ -1,3 +1,4 @@
+import { FlatDesert } from "./FlatDesert.js";
 import type { Camel } from "@catan/game-core/camel-up";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { CamelGameView } from "@catan/protocol/camel-up";
@@ -20,10 +21,12 @@ export function FlatRaceBoard({ game, tileSpaces = [], onSpace, fit = false }: {
     const angle = 2.25 - i * Math.PI / 8;
     return [420 + 330 * Math.cos(angle), centerY + (viewHeight / 2 - 105) * Math.sin(angle)] as const;
   }) : desktopSpaces;
+  const first = spaces[0]!, last = spaces[15]!, gateX = (first[0] + last[0]) / 2, gateY = (first[1] + last[1]) / 2;
+  const gateAngle = Math.atan2(first[0] - last[0], -(first[1] - last[1])) * 180 / Math.PI;
   const stacks: Record<number, Camel[]> = game?.stacks ?? { 1: ["blue", "green"], 2: ["red"], 3: ["yellow", "purple"], 15: ["white"], 16: ["black"] };
   return <div ref={arena} className={cn("camel-playfield relative isolate w-full overflow-hidden rounded-2xl bg-[#d59d50]", fit && "h-full")} aria-label="骆驼赛道">
-    <img src="/games/camel-up/desert-arena.png" alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
     <svg viewBox={`0 0 840 ${viewHeight}`} className={cn("relative block w-full", fit && "h-full")} role="group" aria-label="16 格环形赛道，骆驼在同一格时上层领先">
+      <FlatDesert centerY={centerY} height={viewHeight} />
       <path d={`M ${spaces.map(p => p.join(",")).join(" L ")} Z`} fill="none" stroke="#714521" strokeOpacity=".5" strokeWidth="97" strokeLinejoin="round" />
       <path d={`M ${spaces.map(p => p.join(",")).join(" L ")} Z`} fill="none" stroke="#f9df9e" strokeWidth="88" strokeLinejoin="round" />
       {spaces.map(([x, y], i) => {
@@ -34,7 +37,12 @@ export function FlatRaceBoard({ game, tileSpaces = [], onSpace, fit = false }: {
           {tile && <><rect x="-32" y="-31" width="64" height="49" rx="9" fill={tile.side === "cheer" ? "#256252" : "#b44834"} /><text y="2" textAnchor="middle" fill="#fff6dd" fontSize="28" fontWeight="800">{tile.side === "cheer" ? "+1" : "−1"}</text></>}
         </g>;
       })}
-      <text x={fit ? spaces[0]![0] + 20 : 164} y={fit ? spaces[0]![1] - 58 : 406} fill="#233d35" fontSize="21" fontWeight="800">起点 / 终点</text>
+      <g aria-label="起终点门：16与1之间" transform={`translate(${gateX} ${gateY}) rotate(${gateAngle})`}>
+        <path d="M-51 0H51" stroke="#5c4e3e" strokeWidth="8" strokeDasharray="8 8" />
+        <rect x="-59" y="-18" width="14" height="36" rx="2" fill="#8c785e" />
+        <rect x="45" y="-18" width="14" height="36" rx="2" fill="#8c785e" />
+      </g>
+      <text x={gateX - 65} y={gateY - 48} fill="#594b37" fontSize="21" fontWeight="800">起点 / 终点</text>
       <g transform={`translate(421 ${centerY})`}><rect x="-132" y="-37" width="264" height="75" rx="14" fill="#163e3e" /><text textAnchor="middle" y="-1" fill="#fff0c9" fontSize="27" fontWeight="800">{game ? `第 ${game.leg} 赛段` : "沙漠赛场"}</text><text textAnchor="middle" y="25" fill="#e1c788" fontSize="16">{game ? `已出骰 ${game.rolls.length} / 5` : "一叠骆驼，无限变数"}</text></g>
       {Object.entries(stacks).flatMap(([raw, stack]) => {
         const position = Number(raw), point = spaces[Math.max(1, Math.min(16, position)) - 1]!;

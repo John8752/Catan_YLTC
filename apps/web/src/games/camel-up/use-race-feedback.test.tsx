@@ -42,3 +42,11 @@ it("queues rapid rolls and discards queued animation on reconnect", () => {
   act(() => vi.advanceTimersByTime(10000));
   expect(hook.result.current.effect).toBeNull();
 });
+it("publishes a completed view only after its full animation, including queued actions",()=>{
+  vi.useFakeTimers();const {first,next}=states();
+  const second={...next,revision:2,effect:{...next.effect!,revision:2}};
+  const hook=renderHook(({game})=>useRacePlayback(game,1),{initialProps:{game:first}});
+  hook.rerender({game:next});hook.rerender({game:second});expect(hook.result.current.completedGame?.revision).toBe(0);
+  act(()=>vi.advanceTimersByTime(2200));expect(hook.result.current.completedGame?.revision).toBe(1);
+  act(()=>vi.advanceTimersByTime(2200));expect(hook.result.current.completedGame?.revision).toBe(2);
+});

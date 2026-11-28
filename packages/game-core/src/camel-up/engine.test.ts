@@ -134,3 +134,10 @@ it.each(["cheer", "boo"] as const)("records reverse-camel %s tile travel and pre
   expect(n.tiles).toEqual([]);
   expect(n.lastRoll).toMatchObject({from:8,to:side === "boo" ? 7 : 5,movement:{landing:6,carried:["black","blue"],tile:s.tiles[0],underneath:side === "boo"}});
 });
+it("retains ticket-level settlement receipts after tickets are cleared", () => {
+  const s=game();s.players[0]!.tickets=[{camel:"purple",value:5}];
+  s.rolls=RACING_CAMELS.slice(0,4).map(die=>({die,value:1 as const,crazy:"black" as const}));s.remainingDice=["purple","grey"];
+  const n=act(s,{type:"roll"},{die:"purple",value:1,crazy:"black"});
+  expect(n.legResults[0]?.lines).toContainEqual(expect.objectContaining({playerId:"p0",kind:"leg-ticket",camel:"purple",amount:5}));
+  expect(n.players[0]!.tickets).toEqual([]);
+});

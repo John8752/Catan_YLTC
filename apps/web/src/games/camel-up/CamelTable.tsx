@@ -1,3 +1,6 @@
+import { useSettlementDialog } from "./use-settlement-dialog.js";
+import { ReceiptText } from "lucide-react";
+import { SettlementDialog } from "./SettlementDialog.js";
 import { SoundControl } from "./SoundControl.js";
 import { useRaceAudio } from "./use-race-audio.js";
 import { CAMEL_UP_PLAYER_LIMITS } from "@catan/game-core/camel-up";
@@ -35,7 +38,10 @@ export function CamelTable({ updates, snapshotEpoch, room, session, busy, error,
   const mobile = useMediaQuery("(max-width: 1023px)");
   const game = room.game, host = room.hostPlayerId === session.playerId, finished = game?.phase.kind === "finished";
   const actionOrigin = useRef<DOMRect | null>(null);
-  const { game: boardGame, effect, baseline } = useRacePlayback(game, snapshotEpoch);
+  const { game: boardGame, effect, baseline, completedGame } = useRacePlayback(game, snapshotEpoch);
+  const settlement=useSettlementDialog(completedGame,baseline);
+  const settlementDialog=game?<SettlementDialog game={game} selection={settlement.key} onClose={settlement.close} onSelect={settlement.open}/>:null;
+  const settlementControl=game?.lastLeg?<Button variant="ghost" className="size-11 shrink-0" aria-label="结算记录" title="查看结算记录" onClick={()=>settlement.open(game.finalResult?"final":`leg:${game.lastLeg!.leg}`)}><ReceiptText className="size-5"/></Button>:null;
   const sound = useRaceAudio(game, snapshotEpoch);
   const soundControl = <SoundControl {...sound} />;
   const [tileMode, setTileMode] = useState<"cheer" | "boo" | null>(null);
@@ -61,15 +67,15 @@ export function CamelTable({ updates, snapshotEpoch, room, session, busy, error,
   })}</ul>;
   const roomControls = <div className="flex flex-wrap items-center gap-2">{accountControl}{(!game || finished) && <Button variant="outline" disabled={busy} onClick={() => void handleLeave()}>离开房间</Button>}{host && <DisbandRoomControl room={room} busy={busy} onDisband={handleDisband} />}</div>;
   const roomMenu = <Dialog><DialogTrigger asChild><Button variant="ghost" className="h-11 text-[#f6ebce] hover:bg-white/10 hover:text-white"><Users />房间</Button></DialogTrigger><DialogContent className="camel-font max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>骆驼大赛 · {room.id}</DialogTitle><DialogDescription>房间码 {room.id} · 3–6 人 · {connectionState === "live" ? "已连接" : "连接恢复中"}</DialogDescription></DialogHeader><div className="rounded-xl bg-[#153b3d] p-3 text-[#f6ebce]">{players}</div>{roomControls}</DialogContent></Dialog>;
-  if (mobile && game && (!finished || effect !== null || boardGame?.revision !== game.revision)) return <><ActionFlight effect={effect?.playerId === session.playerId ? effect : null} origin={actionOrigin.current} /><MobileRaceTable soundControl={soundControl} onStep={sound.step} boardEpoch={baseline} boardGame={boardGame ?? game} effect={effect} game={game} playerId={session.playerId} roomMenu={roomMenu} rules={<Rules />} busy={busy} error={error} connectionState={connectionState} onAction={action} tileMode={tileMode} onTileMode={setTileMode} /></>;
-  return <main className="camel-font min-h-svh bg-[#153b3d] px-[max(.75rem,env(safe-area-inset-left),env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(.75rem,env(safe-area-inset-top))] text-[#f6ebce] selection:bg-[#e3b557] selection:text-[#173a39]">
+  if (mobile && game && (!finished || effect !== null || boardGame?.revision !== game.revision)) return <>{settlementDialog}<ActionFlight effect={effect?.playerId === session.playerId ? effect : null} origin={actionOrigin.current} /><MobileRaceTable soundControl={soundControl} onStep={sound.step} boardEpoch={baseline} boardGame={boardGame ?? game} effect={effect} game={game} playerId={session.playerId} roomMenu={roomMenu} settlementControl={settlementControl} rules={<Rules />} busy={busy} error={error} connectionState={connectionState} onAction={action} tileMode={tileMode} onTileMode={setTileMode} /></>;
+  return <>{settlementDialog}<main className="camel-font min-h-svh bg-[#153b3d] px-[max(.75rem,env(safe-area-inset-left),env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(.75rem,env(safe-area-inset-top))] text-[#f6ebce] selection:bg-[#e3b557] selection:text-[#173a39]">
     <ActionFlight effect={effect?.playerId === session.playerId ? effect : null} origin={actionOrigin.current} />
     <div className="mx-auto max-w-[1440px]">
       <header className="mb-5 flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-4">
         <div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-xl bg-[#e3b557] text-[#173a39]"><CamelPiece camel="green" className="size-9" /></span><div><h1 className="mb-0 text-xl font-normal sm:text-2xl">骆驼大赛</h1><span className="text-sm text-[#c1d1c6]">YLTC 桌游小馆</span></div></div>
         <div className="flex items-center gap-3"><span aria-label="房间码" className="hidden text-sm text-[#c1d1c6] sm:inline">房间 <strong className="ml-1 font-mono text-base tracking-wider text-[#f6ebce]">{room.id}</strong></span>
         <Dialog><DialogTrigger asChild><Button variant="ghost" className="h-11 text-[#f6ebce] hover:bg-white/10 hover:text-white"><Users />房间</Button></DialogTrigger><DialogContent className="camel-font"><DialogHeader><DialogTitle>骆驼大赛 · {room.id}</DialogTitle><DialogDescription>3–6 人 · {connectionState === "live" ? "已连接" : "连接恢复中"} · 分享房间码邀请朋友。</DialogDescription></DialogHeader><div className="rounded-xl bg-[#153b3d] p-3 text-[#f6ebce]">{players}</div>{roomControls}</DialogContent></Dialog>
-        {soundControl}<Rules /></div>
+        {soundControl}{settlementControl}<Rules /></div>
       </header>
       {connectionState !== "live" && <p role="status" className="mb-4 rounded-lg bg-[#f5ddb0] p-3 text-sm text-[#59401f]">{connectionState === "connecting" ? "正在连接赛场，请稍候…" : "连接已断开，正在自动重连。恢复后可继续行动。"}</p>}
       {error && <p role="alert" className="mb-4 break-words rounded-lg bg-[#ffe1d2] p-3 text-sm text-[#8b2e1e]">{error}</p>}
@@ -109,7 +115,7 @@ export function CamelTable({ updates, snapshotEpoch, room, session, busy, error,
         </aside>
       </div>
     </div>
-  </main>;
+  </main></>;
 }
 function TicketIcon() { return <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4V7Z" /><path d="M15 7v12" strokeDasharray="2 2" /></svg>; }
 function Rules() {

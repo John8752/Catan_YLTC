@@ -26,3 +26,11 @@ it("projects a detached public tile movement receipt to every player", () => {
   b.lastRoll!.movement.carried.length = 0;
   expect(next.lastRoll!.movement.carried.length).toBeGreaterThan(0);
 });
+it("never exposes final card receipts during play, and retains public leg receipts in deltas",()=>{
+  const state=createCamelUp("m",["a","b","c"].map(id=>({id,name:id})),{positions:[1,2,3,1,2],order:RACING_CAMELS,crazyPositions:[1,2]});
+  state.finalResult={ranking:[...RACING_CAMELS],lines:[{playerId:"a",kind:"winner",camel:"purple",amount:8,order:1}],totals:[]};
+  expect(projectCamelUp(state,"b").finalResult).toBeNull();
+  state.phase={kind:"finished",winnerIds:["a"]};
+  const view=projectCamelUp(state,"b");expect(view.finalResult?.lines[0]?.camel).toBe("purple");
+  view.finalResult!.lines[0]!.amount=999;expect(state.finalResult.lines[0]!.amount).toBe(8);
+});

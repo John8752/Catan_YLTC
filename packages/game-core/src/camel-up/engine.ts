@@ -8,7 +8,7 @@ export function createCamelUp(id: string, players: readonly { id: string; name: 
   if (setup.positions.length !== 5 || !setup.positions.every(face) || setup.crazyPositions.length !== 2 || !setup.crazyPositions.every(face) || setup.order.length !== 5 || new Set(setup.order).size !== 5 || !setup.order.every(c => RACING_CAMELS.includes(c))) fail("INVALID_SETUP", "初始化骰子无效");
   const state: CamelState = { id, revision: 0, leg: 1, phase: { kind: "racing", activePlayerId: players[0]!.id },
     players: players.map(({ id, name }) => ({ id, name, coins: 3, tickets: [], pyramidTickets: 0, partnerId: null })),
-    stacks: {}, remainingDice: [...DICE], rolls: [], tiles: [], finishBets: [], lastRoll: null, lastLeg: null, effect: null, log: ["沙漠赛场已就绪，比赛开始。"] };
+    stacks: {}, remainingDice: [...DICE], rolls: [], tiles: [], finishBets: [], lastRoll: null, spectatorIncome: {}, lastLeg: null, legResults: [], finalResult: null, effect: null, log: ["沙漠赛场已就绪，比赛开始。"] };
   for (const camel of setup.order) (state.stacks[setup.positions[RACING_CAMELS.indexOf(camel)]!] ??= []).push(camel);
   for (const [index, camel] of (["black", "white"] as const).entries()) (state.stacks[17 - setup.crazyPositions[index]!] ??= []).push(camel);
   return state;
@@ -18,25 +18,40 @@ export function ticketValues(state: CamelState, id: string): number[] {
   return [...player.tickets.map(t => t.camel === rank[0] ? t.value : t.camel === rank[1] ? 1 : -1), ...Array<number>(player.pyramidTickets).fill(1)];
 }
 function scoreLeg(state: CamelState) {
-  const deltas = state.players.map(p => {
-    const partnerBonus = p.partnerId ? Math.max(0, ...ticketValues(state, p.partnerId)) : 0;
-    return { playerId: p.id, delta: ticketValues(state, p.id).reduce((a, b) => a + b, 0) + partnerBonus, partnerBonus };
+  const ranking = rankCamels(state), lines: import("./types.js").CoinLine[] = [];
+  const totals = state.players.map(p => {
+    const before = p.coins;
+    const values = ticketValues(state, p.id);
+    for (const [index, ticket] of p.tickets.entries()) lines.push({playerId:p.id,kind:"leg-ticket",camel:ticket.camel,faceValue:ticket.value,amount:values[index]!});
+    if(p.pyramidTickets) lines.push({playerId:p.id,kind:"roll-ticket",camel:null,amount:p.pyramidTickets});
+    const partnerBonus=p.partnerId?Math.max(0,...ticketValues(state,p.partnerId)):0;
+    if(p.partnerId) lines.push({playerId:p.id,kind:"partner",camel:null,partnerId:p.partnerId,amount:partnerBonus});
+    const nominal=lines.filter(l=>l.playerId===p.id).reduce((sum,l)=>sum+l.amount,0);
+    const after=Math.max(0,before+nominal);
+    if(before+nominal<0) lines.push({playerId:p.id,kind:"floor",camel:null,amount:-(before+nominal)});
+    return {playerId:p.id,before,after,delta:after-before};
   });
-  for (const [index, p] of state.players.entries()) p.coins = Math.max(0, p.coins + deltas[index]!.delta);
-  state.lastLeg = { leg: state.leg, ranking: rankCamels(state), deltas };
+  const deltas=totals.map(t=>({playerId:t.playerId,delta:t.delta,partnerBonus:lines.find(l=>l.playerId===t.playerId&&l.kind==="partner")?.amount??0}));
+  totals.forEach(t=>{state.players.find(p=>p.id===t.playerId)!.coins=t.after;});
+  const immediateLines: import("./types.js").CoinLine[]=Object.entries(state.spectatorIncome).filter(([,amount])=>amount>0).map(([playerId,amount])=>({playerId,amount,kind:"spectator",camel:null}));
+  state.lastLeg={leg:state.leg,ranking,deltas,lines,totals,immediateLines};state.legResults.push(state.lastLeg);
 }
 function finish(state: CamelState) {
-  const rank = rankCamels(state);
-  for (const kind of ["winner", "loser"] as const) {
-    let correct = 0; const camel = kind === "winner" ? rank[0] : rank.at(-1);
-    for (const bet of state.finishBets.filter(b => b.kind === kind)) {
-      const player = state.players.find(p => p.id === bet.playerId)!;
-      const reward = bet.camel === camel ? ([8, 5, 3, 2][correct++] ?? 1) : -1;
-      player.coins = Math.max(0, player.coins + reward);
+  const rank=rankCamels(state), lines: import("./types.js").CoinLine[]=[];
+  const before=new Map(state.players.map(p=>[p.id,p.coins]));
+  for(const kind of ["winner","loser"] as const){
+    let correct=0;const camel=kind==="winner"?rank[0]:rank.at(-1);
+    for(const [index,bet] of state.finishBets.filter(b=>b.kind===kind).entries()){
+      const player=state.players.find(p=>p.id===bet.playerId)!;
+      const reward=bet.camel===camel?([8,5,3,2][correct++]??1):-1;
+      lines.push({playerId:player.id,kind,camel:bet.camel,amount:reward,order:index+1});
+      if(player.coins+reward<0) lines.push({playerId:player.id,kind:"floor",camel:null,amount:-(player.coins+reward)});
+      player.coins=Math.max(0,player.coins+reward);
     }
   }
-  const maximum = Math.max(...state.players.map(p => p.coins));
-  state.phase = { kind: "finished", winnerIds: state.players.filter(p => p.coins === maximum).map(p => p.id) };
+  state.finalResult={ranking:rank,lines,totals:state.players.map(p=>({playerId:p.id,before:before.get(p.id)!,after:p.coins,delta:p.coins-before.get(p.id)!}))};
+  const maximum=Math.max(...state.players.map(p=>p.coins));
+  state.phase={kind:"finished",winnerIds:state.players.filter(p=>p.coins===maximum).map(p=>p.id)};
   state.log.push("比赛结束，赛段与终局投注已结算。");
 }
 export function availableTileSpaces(state: CamelState, playerId: string): number[] {
@@ -84,7 +99,7 @@ export function executeCamelUp(state: CamelState, playerId: string, command: Cam
     scoreLeg(next);
     if (crossed) finish(next);
     else {
-      next.log.push(`第 ${next.leg} 赛段已结算。`); next.leg++; next.remainingDice = [...DICE]; next.rolls = []; next.tiles = [];
+      next.log.push(`第 ${next.leg} 赛段已结算。`); next.leg++; next.remainingDice = [...DICE]; next.rolls = []; next.tiles = []; next.spectatorIncome = {};
       for (const p of next.players) { p.tickets = []; p.pyramidTickets = 0; p.partnerId = null; }
     }
   }

@@ -29,6 +29,7 @@ export function moveCamel(state: CamelState, roll: RollInput): boolean {
     const tile = state.tiles.find(t => t.space === to);
     if (tile) {
       state.players.find(p => p.id === tile.playerId)!.coins++;
+      state.spectatorIncome[tile.playerId] = (state.spectatorIncome[tile.playerId] ?? 0) + 1;
       underneath = tile.side === "boo";
       to += direction * (underneath ? -1 : 1);
     }

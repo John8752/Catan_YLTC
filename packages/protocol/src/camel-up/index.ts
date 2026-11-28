@@ -7,6 +7,7 @@ export interface CamelGameView {
   players: CamelState["players"]; stacks: CamelState["stacks"]; remainingDice: CamelState["remainingDice"];
   rolls: CamelState["rolls"]; tiles: CamelState["tiles"]; ranking: RacingCamel[];
   lastRoll: CamelState["lastRoll"]; lastLeg: CamelState["lastLeg"]; log: string[];
+  legResults: CamelState["legResults"]; finalResult: CamelState["finalResult"];
   effect: CamelState["effect"];
   ownFinishBets: CamelState["finishBets"]; revealedFinishBets: CamelState["finishBets"] | null;
   finishBetCounts: { winner: number; loser: number };
@@ -28,6 +29,7 @@ export function projectCamelUp(state: CamelState, viewerId: string): CamelGameVi
     players: state.players.map(({ id, name, coins, tickets, pyramidTickets, partnerId }) => ({ id, name, coins,
       tickets: tickets.map(({ camel, value }) => ({ camel, value })), pyramidTickets, partnerId })),
     stacks: state.stacks, remainingDice: state.remainingDice, rolls: state.rolls, tiles: state.tiles,
+    legResults:state.legResults,finalResult:state.phase.kind==="finished"?state.finalResult:null,
     ranking: rankCamels(state), lastRoll: state.lastRoll, lastLeg: state.lastLeg, effect: state.effect,
     log: state.log.map(line => line.replace(/\{\{camel:(blue|green|yellow|red|purple|black|white|grey)\}\}/g, (_, key: keyof typeof CAMEL_NAMES) => CAMEL_NAMES[key])),
     ownFinishBets: state.finishBets.filter(b => b.playerId === viewerId), revealedFinishBets: state.phase.kind === "finished" ? state.finishBets : null,

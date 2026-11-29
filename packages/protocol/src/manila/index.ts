@@ -32,6 +32,10 @@ export function projectManila(s: ManilaState, viewer: string) {
             newLoans: proceeds.newLoans,
           }
         : null,
+    // A credit action can advance the game revision inside the same decision.
+    // Placement rounds and pirate queues can give one seat two consecutive choices.
+    decisionId: s.phase.kind !== "finished" && s.phase.actor === viewer
+      ? String(s.decisionRevision ?? s.revision) : null,
     lastEvent: s.lastEvent,
     id: s.id,
     revision: s.revision,

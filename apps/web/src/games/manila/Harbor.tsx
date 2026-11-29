@@ -144,8 +144,12 @@ export function Harbor(props: Props) {
         prior.epoch === p.epoch &&
         prior.game.id === p.game.id &&
         (p.game.revision === prior.game.revision || p.game.revision === prior.game.revision + 1);
+      const sameColors = prior?.members === p.members || (prior?.members.length === p.members.length
+        && p.members.every((member, i) => member.id === prior.members[i]!.id && member.color === prior.members[i]!.color));
+      if (continuous && sameColors && prior.game.punts === p.game.punts && prior.game.posts === p.game.posts
+        && prior.game.pirates === p.game.pirates && prior.game.phase.kind === p.game.phase.kind) return;
       const pieces = boardPieces(p.game);
-      const key = JSON.stringify([pieces, p.members.map((m) => m.color)]);
+      const key = JSON.stringify([pieces, p.members.map((m) => [m.id, m.color])]);
       if (continuous && signature === key) return;
       signature = key;
       p.members.forEach((m) => colors.set(m.id, new T.Color(PLAYER_SVG_COLORS[m.color])));

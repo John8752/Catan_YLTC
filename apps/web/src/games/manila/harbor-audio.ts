@@ -3,7 +3,8 @@ type Note = readonly [start: number, hz: number, length: number, material: "wood
 const knock = (at: number, hz: number): Note => [at, hz, 0.075, "wood"];
 const bell = (at: number, hz: number, length = 0.17): Note => [at, hz, length, "brass"];
 const roll = [knock(0, 420), knock(0.048, 315), knock(0.11, 275), knock(0.18, 205)];
-const cues: Record<VoyageEvent, readonly Note[]> = {
+const cues: Record<VoyageEvent | "turn", readonly Note[]> = {
+  turn: [bell(0, 523), bell(0.14, 784, 0.22)],
   bid: [bell(0, 1430, 0.1), bell(0.035, 2150, 0.11)],
   launch: [bell(0, 610), bell(0.11, 913, 0.23)],
   assignment: [knock(0, 255)],
@@ -45,7 +46,8 @@ function browserContext() {
 export function harborAudio(makeContext = browserContext) {
   let context: AudioContext | null = null,
     voice: AudioBufferSourceNode | null = null;
-  const cache = new Map<VoyageEvent, AudioBuffer>();
+  let turn: AudioBufferSourceNode | null = null;
+  const cache = new Map<VoyageEvent | "turn", AudioBuffer>();
   function stop() {
     if (voice) {
       voice.onended = null;
@@ -64,26 +66,30 @@ export function harborAudio(makeContext = browserContext) {
         return false;
       }
     },
-    play(event: VoyageEvent) {
+    play(event: VoyageEvent | "turn") {
       if (context?.state !== "running") return;
       let buffer = cache.get(event);
       if (!buffer) {
         buffer = synth(context, cues[event]);
         cache.set(event, buffer);
       }
-      stop();
+      if (event === "turn") { turn?.stop(); turn?.disconnect(); }
+      else stop();
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(context.destination);
-      voice = source;
+      if (event === "turn") turn = source;
+      else voice = source;
       source.onended = () => {
         source.disconnect();
         if (voice === source) voice = null;
+        if (turn === source) turn = null;
       };
-      source.start();
+      source.start(event === "turn" && voice ? context.currentTime + (voice.buffer?.duration ?? 0) : 0);
     },
     release() {
       stop();
+      turn?.stop(); turn?.disconnect(); turn = null;
       cache.clear();
       const old = context;
       context = null;

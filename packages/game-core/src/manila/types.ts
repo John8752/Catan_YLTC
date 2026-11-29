@@ -42,6 +42,7 @@ export interface ManilaState {
   lastEvent: VoyageEvent | null;
   id: string;
   revision: number;
+  decisionRevision: number;
   players: Merchant[];
   supply: Record<Ware, number>;
   prices: Record<Ware, number>;

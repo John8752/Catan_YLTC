@@ -91,5 +91,6 @@ export function executeManila(
   const next = applyAction(state, actor, action, faces);
   next.lastEvent = publicEvent(action, state, next);
   next.revision++;
+  next.decisionRevision = action.type === "credit" ? state.decisionRevision ?? state.revision : next.revision;
   return next;
 }

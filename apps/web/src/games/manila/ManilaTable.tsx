@@ -6,7 +6,7 @@ import type { RoomCommandAck } from "@catan/protocol/platform";
 import { getRoom } from "../../api.js";
 import { request } from "../../http.js";
 import { confirmRoomCommand } from "../../lib/command-confirmation.js";
-import { randomId } from "../../lib/random-id.js";
+import { useCommandId } from "../../hooks/use-command-id.js";
 import { DisbandRoomControl } from "../../components/DisbandRoomControl.js";
 import { useLayoutEffect, useRef } from "react";
 import { TableSurface } from "./TableSurface.js";
@@ -31,6 +31,7 @@ export function ManilaTable({
   handleLeave,
   handleDisband,
 }: Props) {
+  const idFor = useCommandId(session.playerId);
   const g = room.game!;
   const finished = g.phase.kind === "finished",
     host = session.playerId === room.hostPlayerId;
@@ -54,8 +55,8 @@ export function ManilaTable({
   const live = connectionState === "live" && snapshotEpoch !== disconnectedEpoch.current;
   function send(action: ManilaAction) {
     void runBusy(async () => {
-      const commandId = randomId(),
-        command: ManilaCommand = { matchId: g.id, expectedRevision: g.revision, action };
+      const command: ManilaCommand = { matchId: g.id, expectedRevision: g.revision, action };
+      const commandId = idFor(command);
       try {
         const ack = await request<RoomCommandAck>(
           `/api/rooms/${encodeURIComponent(room.id)}/manila/commands`,

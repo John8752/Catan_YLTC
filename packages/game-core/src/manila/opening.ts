@@ -32,6 +32,7 @@ export function createManila(
   return {
     id: matchId,
     revision: 0,
+    decisionRevision: 0,
     lastEvent: null,
     players,
     supply,

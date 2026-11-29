@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import type { ManilaView } from "@catan/protocol/manila";
+import { useDecisionCue } from "../../hooks/use-decision-cue.js";
 import { Button } from "../../components/ui/button.js";
 import { harborAudio } from "./harbor-audio.js";
 const key = "yltc-manila-sound";
@@ -67,6 +68,8 @@ export function HarborSound({ game, epoch, live }: { game: ManilaView; epoch: nu
       player.current?.play(game.lastEvent);
   }, [game.id, game.revision, game.lastEvent, epoch, enabled, ready, live]);
   const active = enabled && ready;
+  const chime = useCallback(() => player.current?.play("turn"), []);
+  useDecisionCue(`${game.id}/${game.you.id}`, game.decisionId, live && active, chime);
   function toggle() {
     const next = !active;
     setEnabled(next);

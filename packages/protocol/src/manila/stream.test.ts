@@ -26,8 +26,28 @@ it("sends only the active viewer's changed fields and recovers on a fresh snapsh
   const delta = encode(changed);
   expect(delta.type).toBe("manila_delta");
   if (delta.type !== "manila_delta") throw Error();
-  expect(Object.keys(delta.game).sort()).toEqual(["lastEvent", "phase", "revision"]);
+  expect(Object.keys(delta.game).sort()).toEqual(["decisionId", "lastEvent", "phase", "revision"]);
   expect(decode(delta)).toEqual({ type: "room_state", room: changed });
   expect(() => createPlatformRoomDecoder()(delta)).toThrow();
   expect(encode(snapshot("c", next)).type).toBe("room_state");
+});
+
+it("keeps the same pending auction on credit updates and gives consecutive decisions distinct ids", () => {
+  let state = createManila(["a", "b", "c"], [...wares, ...wares, ...wares], "a", "match");
+  const decision = () => projectManila(state, "a").decisionId;
+  const first = decision();
+  expect(first).not.toBeNull();
+  expect(projectManila(state, "b").decisionId).toBeNull();
+  state = executeManila(state, "a", { type: "credit", operation: "borrow" });
+  expect(decision()).toBe(first);
+  state = executeManila(state, "a", { type: "bid", amount: 2 });
+  expect(decision()).toBeNull();
+  state = executeManila(state, "b", { type: "bid", amount: null });
+  state = executeManila(state, "c", { type: "bid", amount: null });
+  const outfit = decision();
+  expect(outfit).not.toBeNull(); expect(outfit).not.toBe(first);
+  state = executeManila(state, "a", { type: "launch", purchase: null, courses: [
+    { ware: "jade", position: 3 }, { ware: "silk", position: 3 }, { ware: "ginseng", position: 3 },
+  ] });
+  expect(decision()).not.toBeNull(); expect(decision()).not.toBe(outfit);
 });

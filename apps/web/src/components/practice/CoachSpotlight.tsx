@@ -3,7 +3,7 @@ import { Button } from "../ui/button.js";
 
 export type Lesson = { target: string; title: string; text: string; next?: string };
 type Props = {
-  scene: RefObject<HTMLDivElement | null>;
+  scene: RefObject<HTMLElement | null>;
   lesson: Lesson;
   retry: boolean;
   next: () => void;
@@ -19,6 +19,7 @@ export function CoachSpotlight({ scene, lesson, retry, next, leave }: Props) {
     if (!root) return;
     let target: HTMLElement | SVGElement | null = null;
     const locked: HTMLElement[] = [];
+    const svgTabStops = new Map<Element, string>();
     function lock(el: HTMLElement) {
       if (!el.inert) {
         el.inert = true;
@@ -27,6 +28,8 @@ export function CoachSpotlight({ scene, lesson, retry, next, leave }: Props) {
     }
     function unlock() {
       for (const el of locked.splice(0)) el.inert = false;
+      for (const [node, value] of svgTabStops) node.setAttribute("tabindex", value);
+      svgTabStops.clear();
     }
     const measure = () => {
       setBox(target?.getBoundingClientRect() ?? null);
@@ -35,7 +38,7 @@ export function CoachSpotlight({ scene, lesson, retry, next, leave }: Props) {
     const observer = new ResizeObserver(measure);
     const position = new MutationObserver(measure);
     const bind = () => {
-      const found = root.querySelector<HTMLElement | SVGElement>(`[data-coach="${lesson.target}"]`);
+      const found = root.querySelector<HTMLElement | SVGElement>(`[data-coach~="${lesson.target}"]`);
       if (found === target && (found || root.inert)) return;
       unlock();
       observer.disconnect();
@@ -51,8 +54,16 @@ export function CoachSpotlight({ scene, lesson, retry, next, leave }: Props) {
       }
       else {
         for (let node: Element = target; node !== root && node.parentElement; node = node.parentElement) {
-          for (const sibling of node.parentElement.children)
-            if (sibling !== node && sibling instanceof HTMLElement) lock(sibling);
+          for (const sibling of node.parentElement.children) {
+            if (sibling === node) continue;
+            if (sibling instanceof HTMLElement) lock(sibling);
+            else if (sibling instanceof SVGElement) {
+              for (const item of [sibling, ...sibling.querySelectorAll("[tabindex]")]) {
+                const tab = item.getAttribute("tabindex");
+                if (tab !== null && tab !== "-1") { svgTabStops.set(item, tab); item.setAttribute("tabindex", "-1"); }
+              }
+            }
+          }
         }
         target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
         target.focus({ preventScroll: true });

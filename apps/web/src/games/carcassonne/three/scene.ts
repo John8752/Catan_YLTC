@@ -12,7 +12,7 @@ import { KeyedObjects } from "./keyed-objects.js";
 export interface SceneState {
   snapshotEpoch:number;game:CarcassonneView;selected:LegalPlacement|null;rotation:number;meeple:string|null;step:"tile"|"meeple";busy:boolean;valid:boolean;inspected:Region|null;
 }
-export interface Target {id:string;kind:"candidate"|"meeple"|"cluster";x:number;y:number;label:string;placement?:LegalPlacement;count?:number;}
+export interface Target {id:string;kind:"candidate"|"meeple"|"cluster";x:number;y:number;label:string;placement?:LegalPlacement;count?:number;cellIds?:string[];}
 export interface SceneFrame {targets:Target[];zoom:number;azimuth:number;view:"perspective"|"top";allTilesVisible:boolean;tileCount:number;settled:boolean;}
 interface Callbacks {frame:(frame:SceneFrame)=>void;inspect:(region:Region|null)=>void;select:(placement:LegalPlacement)=>void;meeple:(id:string)=>void;failure:()=>void;}
 export interface Arena {update:(state:SceneState)=>void;fit:()=>void;focus:(x:number,y:number)=>void;zoom:(factor:number)=>void;top:()=>void;rotate:()=>void;dispose:()=>void;}
@@ -92,7 +92,7 @@ export function createArena(container:HTMLElement,initial:SceneState,callbacks:C
       const near=clusters.find(group=>Math.hypot(group[0]!.x-target.x,group[0]!.y-target.y)<60);
       if(near)near.push(target);else clusters.push([target]);
     }
-    for(const group of clusters){const first=group[0]!;result.push({...first,id:`cluster-${first.id}`,kind:"cluster",label:`放大选择附近 ${group.length} 个落点`,count:group.length});}
+    for(const group of clusters){const first=group[0]!;result.push({...first,id:`cluster-${first.id}`,kind:"cluster",label:`放大选择附近 ${group.length} 个落点`,count:group.length,cellIds:group.map(t=>t.id)});}
     return result;
   }
   function bounds(){return state.game.board.concat(state.selected&&state.game.currentTile?[{...state.selected,type:state.game.currentTile,id:"preview"}]:[]);}

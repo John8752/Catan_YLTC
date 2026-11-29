@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { primaryPhoneCases } from "../viewport-cases.js";
 
-for (const device of [{ name: "desktop", options: { viewport: { width: 1440, height: 900 } } }, ...primaryPhoneCases]) {
+for (const device of [{ name: "desktop", options: { viewport: { width: 1440, height: 900 } } }, { name: "desktop SVG fallback", options: { viewport: { width: 1280, height: 800 } } }, ...primaryPhoneCases]) {
   test("build a city on a private practice table · " + device.name, async ({ browser, request }) => {
     const host = await (await request.post("/api/rooms", { data: { gameId: "carcassonne", playerName: "房主" } })).json();
     const url = "/api/rooms/" + host.roomId;
@@ -25,7 +25,7 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1440, hei
           const r = el.getBoundingClientRect();
           return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
         })).toBe(true);
-        if (device.name === "desktop") {
+        if (device.name.startsWith("desktop")) {
           await expect(control).toBeFocused();
           await page.keyboard.press("Enter");
         } else await control.tap();
@@ -33,6 +33,11 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1440, hei
       await expect(cue("rotate")).toBeVisible();
       await table.getByRole("button", { name: "退出教学" }).click();
       await enter.click();
+      if (device.name === "desktop SVG fallback") {
+        await expect(table.locator('[data-carc-renderer="ready"]')).toBeVisible();
+        await table.locator("canvas").evaluate(el => el.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
+        await expect(table.locator('[data-carc-renderer="compatibility"]')).toBeVisible();
+      }
       await expect(target("place")).toBeDisabled();
       await target("place").dispatchEvent("click");
       await expect(cue("rotate")).toBeVisible();

@@ -16,7 +16,7 @@ function lesson(game: CarcassonneView, draft: PlacementDraft): Lesson {
     return { target: "meeple-c0", title: "把随从放进城里", text: "点「城市」。这座城里还没有别人的随从，派一个进去，合城的分就归你。" };
   }
   if (draft.selected) return { target: "place", title: "两段城墙接上了", text: "看看预览，中间已经围成一座小城。点「放在这里」，接着选随从站在哪儿。" };
-  if (draft.rotation === 2) return { target: "cell-0,-1", title: "点紧挨着城墙的加号", text: "让你手里的半座城贴住桌上那半座。先看拼好的样子，等你确认才会落子。" };
+  if (draft.rotation === 2) return { target: "cell-0,-1", title: "点紧挨着城墙的加号", text: "让两块板的城墙贴在一起。如果加号旁有数字，先点它放大，再点城墙边的加号。" };
   return { target: "rotate", title: draft.rotation === 0 ? "试着拼一座能得分的城" : "再转一下，让城墙朝下", text: draft.rotation === 0 ? "你手里和桌上各有半座城。先点一次「旋转」，看看手里这块的城墙转到了哪一边。" : "两块板的城墙边要面对面。再点一次「旋转」，就能放到桌上那半座城旁边。" };
 }
 

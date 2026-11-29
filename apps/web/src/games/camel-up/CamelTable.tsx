@@ -54,7 +54,7 @@ export function CamelTable({ updates, snapshotEpoch, room, session, busy, error,
     actionOrigin.current = document.activeElement?.getBoundingClientRect() ?? null;
     const command = { ...next, matchId: game.id, expectedRevision: game.revision };
     void runBusy(async () => {
-      try { const commandId = idFor(command); await confirmRoomCommand(updates, session, await sendCamelCommand(session, commandId, command), { gameId: "camel-up", matchId: game.id, commandId, connected: connectionState === "live" }); }
+      try { const commandId = idFor(command); await confirmRoomCommand(updates, session, await sendCamelCommand(session, commandId, command), { gameId: "camel-up", matchId: game.id, commandId, submittedRevision: command.expectedRevision, connected: connectionState === "live" }); }
       catch (error) { setRoom(await getRoom(session)); throw error; }
     });
   }

@@ -49,7 +49,9 @@ export function createPlatformRoomDecoder(): (message: PlatformWireMessage) => A
       const next = message.room;
       if (previous?.id === next.id && previous.gameId === next.gameId) {
         const sameViewer = previous.game?.you.id === next.game?.you.id;
-        if ((next.revision < previous.revision && (sameViewer || !next.game || !previous.game))
+        if (next.revision < previous.revision && previous.game && next.game && !sameViewer)
+          throw new MissingRoomMapError("Stale snapshot belongs to a different viewer");
+        if (next.revision < previous.revision
           || (next.revision === previous.revision && sameViewer && next.matchId === previous.matchId)) {
           return { type: "room_state", room: previous };
         }

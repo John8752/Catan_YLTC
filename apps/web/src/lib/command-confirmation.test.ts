@@ -42,3 +42,20 @@ it("rejects wrong confirmations and stale recovery", async () => {
   const g = fixture(); g.read.mockResolvedValue(g.room);
   await expect(confirmRoomCommand(g.updates, session, g.ack, { ...g.options, connected: false })).rejects.toThrow("操作已提交");
 });
+
+it("rejects malformed or pre-command revisions before reading or accepting state", async () => {
+  const f = fixture();
+  f.updates.accept(f.next, session);
+  for (const patch of [{ roomRevision: -1 }, { gameRevision: 0 }, { gameRevision: NaN }]) {
+    await expect(confirmRoomCommand(f.updates, session, { ...f.ack, ...patch },
+      { ...f.options, submittedRevision: 1 })).rejects.toThrow("版本不匹配");
+  }
+  expect(f.read).not.toHaveBeenCalled();
+});
+
+it("rejects a recovery snapshot from another seat", async () => {
+  const f = fixture();
+  f.read.mockResolvedValue({ ...f.next, game: projectCamelUp(state, "b") });
+  await expect(confirmRoomCommand(f.updates, session, f.ack, { ...f.options, connected: false })).rejects.toBeInstanceOf(RoomSessionChangedError);
+  expect(f.updates.snapshot).toBe(f.room);
+});

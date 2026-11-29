@@ -42,7 +42,7 @@ export function PokerTable({ updates, room, session, busy, error, connectionStat
     const command = { matchId: game.id, handNumber: game.handNumber, expectedRevision: game.revision, action: a };
     const commandId = idFor(command);
     await runBusy(async () => {
-      try { await confirmRoomCommand(updates, session, await sendPokerCommand(session, commandId, command), { gameId: "texas-holdem", matchId: game.id, commandId, connected }); }
+      try { await confirmRoomCommand(updates, session, await sendPokerCommand(session, commandId, command), { gameId: "texas-holdem", matchId: game.id, commandId, submittedHand: command.handNumber, submittedRevision: command.expectedRevision, connected }); }
       catch (error) { try { setRoom(await getRoom(session)); } catch { /* Connection banner handles recovery. */ } throw error; }
     });
   }

@@ -5,6 +5,7 @@ import { RoomUpdates, RoomSessionChangedError, ROOM_SNAPSHOT_WAIT_MS } from "../
 
 interface Confirmation {
   readonly gameId: RoomCommandAck["gameId"]; readonly matchId: string; readonly commandId: string; readonly connected: boolean;
+  readonly submittedRevision?: number; readonly submittedHand?: number;
   readonly read?: () => Promise<AnyRoomView>;
 }
 /** Confirm an accepted command without resending it when its push is lost. */
@@ -16,6 +17,12 @@ export async function confirmRoomCommand(updates: RoomUpdates, session: PlayerSe
   }
   checkScope();
   if (reply.type !== "command_ack" || reply.roomId !== session.roomId || reply.gameId !== options.gameId || reply.matchId !== options.matchId || reply.commandId !== options.commandId) throw new Error("操作确认不匹配");
+  if (!Number.isSafeInteger(reply.roomRevision) || reply.roomRevision < 0
+    || !Number.isSafeInteger(reply.gameRevision) || reply.gameRevision < (options.submittedRevision ?? 0)) {
+    throw new Error("操作确认的版本不匹配");
+  }
+  if (reply.gameId === "texas-holdem" && (reply.handNumber === undefined || !Number.isSafeInteger(reply.handNumber)
+    || reply.handNumber < (options.submittedHand ?? 1))) throw new Error("操作确认的手数不匹配");
   const hasRevision = () => {
     const room = updates.snapshot;
     return room?.gameId === reply.gameId && room.matchId === reply.matchId && room.revision >= reply.roomRevision && room.game !== null && room.game.revision >= reply.gameRevision &&
@@ -34,7 +41,8 @@ export async function confirmRoomCommand(updates: RoomUpdates, session: PlayerSe
   if (hasRevision()) return;
   const room = await (options.read ?? (() => getRoom(session)))();
   checkScope();
-  if (room.gameId !== options.gameId || room.matchId !== options.matchId) throw new RoomSessionChangedError();
+  if (room.id !== session.roomId || room.game?.you.id !== session.playerId
+    || room.gameId !== options.gameId || room.matchId !== options.matchId) throw new RoomSessionChangedError();
   updates.accept(room, session);
   if (!hasRevision()) throw new Error("操作已提交，正在等待最新状态，请稍后刷新");
 }

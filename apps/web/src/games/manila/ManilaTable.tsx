@@ -70,6 +70,7 @@ export function ManilaTable({
           gameId: "manila",
           matchId: g.id,
           commandId,
+          submittedRevision: command.expectedRevision,
           connected: live,
         });
       } catch (e) {

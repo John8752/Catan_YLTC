@@ -63,3 +63,12 @@ it("ignores a late snapshot from the previous match after a new hand table start
   decode({ type: "room_state", room: current });
   expect(decode({ type: "room_state", room: old })).toEqual({ type: "room_state", room: current });
 });
+
+it("requires a fresh baseline for a late snapshot of another seat", () => {
+  const match = setup(), decode = createPlatformRoomDecoder(), previousSeat = match.room("b");
+  match.fold();
+  const current = match.room();
+  decode({ type: "room_state", room: current });
+  expect(() => decode({ type: "room_state", room: previousSeat })).toThrow("different viewer");
+  expect(decode({ type: "room_state", room: current })).toEqual({ type: "room_state", room: current });
+});

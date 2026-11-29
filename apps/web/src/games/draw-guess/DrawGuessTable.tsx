@@ -1,3 +1,4 @@
+import type { RoomUpdates } from "../../room-updates.js";
 import { TableSoundControl } from "../../components/ui/table-sound-control.js";
 import { useTableAudio } from "../../hooks/use-table-audio.js";
 import { DRAW_GUESS_PLAYER_LIMITS } from "@catan/game-core/draw-guess";
@@ -16,13 +17,13 @@ import { cn } from "../../lib/utils.js";
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../../components/ui/dialog.js";
 
 interface Props {
-  readonly snapshotEpoch: number;
+  readonly updates: RoomUpdates; readonly snapshotEpoch: number;
   readonly room: DrawGuessRoomView; readonly session: PlayerSession; readonly busy: boolean; readonly error: string | null;
   readonly connectionState: "connecting" | "live" | "offline"; readonly accountControl: ReactNode;
   readonly setRoom: (room: AnyRoomView) => void; readonly runBusy: (action: () => Promise<void>) => Promise<void>;
   readonly handleStart: () => Promise<void>; readonly handleLeave: () => Promise<void>; readonly handleDisband: () => Promise<void>; readonly onReturnToLobby: () => Promise<void>;
 }
-export function DrawGuessTable({ room, snapshotEpoch, session, busy, error, connectionState, accountControl, setRoom, runBusy, handleStart, handleLeave, handleDisband, onReturnToLobby }: Props) {
+export function DrawGuessTable({ room, updates, snapshotEpoch, session, busy, error, connectionState, accountControl, setRoom, runBusy, handleStart, handleLeave, handleDisband, onReturnToLobby }: Props) {
   const isHost = room.hostPlayerId === session.playerId, game = room.game;
   const working = game?.phase.kind === "work";
   const decision = working && game.task && !game.task.submitted ? game.task.id : null;
@@ -61,7 +62,7 @@ export function DrawGuessTable({ room, snapshotEpoch, session, busy, error, conn
         </div>
         <p className="text-sm text-slate-500">房间固定为传画猜词，需要 3–6 人。超时自动收稿；语音聊天请使用你们已有的软件。</p>
         {isHost ? <div className="flex flex-wrap gap-2"><Button className="min-h-11 flex-1" disabled={busy || room.members.length < DRAW_GUESS_PLAYER_LIMITS.min} onClick={() => void handleStart()}>开始传画猜词</Button><Button className="min-h-11" variant="outline" disabled={busy || room.members.length < 2} onClick={() => void runBusy(async () => setRoom(await shuffleRoomMembers(session, room.revision)))}>打乱座位</Button></div> : <p role="status" className="text-center">等待房主开始…</p>}
-      </section> : game.phase.kind === "work" && game.task ? <DrawWork key={game.task.id} game={game} session={session} onRoom={setRoom} compactGuess={guessViewport.compact} /> : <Gallery key={game.id} room={room} session={session} onRoom={setRoom} isHost={isHost} busy={busy} onReplay={() => void onReturnToLobby()} />}
+      </section> : game.phase.kind === "work" && game.task ? <DrawWork key={game.task.id} game={game} session={session} onRoom={setRoom} transport={{ updates, connected: connectionState === "live" }} compactGuess={guessViewport.compact} /> : <Gallery key={game.id} room={room} session={session} onRoom={setRoom} transport={{ updates, connected: connectionState === "live" }} isHost={isHost} busy={busy} onReplay={() => void onReturnToLobby()} />}
       {error && <p role="alert" className="break-words rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {!game && <footer className="border-t border-slate-300 pt-4">{controls}</footer>}
     </div>

@@ -1,3 +1,4 @@
+import type { DrawTransport } from "./api.js";
 import { useLayoutEffect, useRef, useState } from "react";
 import { REVEAL_INTERVAL_MS, type DrawGuessRoomView } from "@catan/protocol/draw-guess";
 import type { AnyRoomView } from "@catan/protocol/platform";
@@ -16,9 +17,9 @@ function followEntry(target: HTMLElement | null, immediate: boolean) {
   else if (bounds.bottom > window.innerHeight - 12) target.scrollIntoView({ block: "end", behavior });
 }
 
-export function Gallery({ room, session, onRoom, isHost, busy, onReplay }: { readonly room: DrawGuessRoomView; readonly session: PlayerSession; readonly onRoom: (room: AnyRoomView) => void; readonly isHost: boolean; readonly busy: boolean; readonly onReplay: () => void }) {
+export function Gallery({ room, session, onRoom, transport, isHost, busy, onReplay }: { readonly room: DrawGuessRoomView; readonly session: PlayerSession; readonly transport: DrawTransport; readonly onRoom: (room: AnyRoomView) => void; readonly isHost: boolean; readonly busy: boolean; readonly onReplay: () => void }) {
   const game = room.game!;
-  const reactions = useReactions(session, game.id, onRoom);
+  const reactions = useReactions(session, game.id, onRoom, transport);
   return <GallerySurface game={game} reactions={reactions} busy={busy} isHost={isHost} onReplay={onReplay}/>;
 }
 

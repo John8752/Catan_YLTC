@@ -1,3 +1,4 @@
+import type { DrawTransport } from "./api.js";
 import { useEffect, useState } from "react";
 import type { AnyRoomView } from "@catan/protocol/platform";
 import type { DrawGuessView } from "@catan/protocol/draw-guess";
@@ -26,9 +27,9 @@ export function PageDisplay({ content }: { readonly content: PageContent }) {
     : content.kind === "text" ? <p className="break-words rounded-xl bg-amber-50 p-4 text-center text-xl font-bold text-slate-900">{content.text}</p>
       : <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-slate-600">这一页没赶上交稿，凭想象继续吧。</div>;
 }
-export function DrawWork({ game, session, onRoom, compactGuess = false }: { readonly game: DrawGuessView; readonly session: PlayerSession; readonly onRoom: (room: AnyRoomView) => void; readonly compactGuess?: boolean }) {
+export function DrawWork({ game, session, onRoom, transport, compactGuess = false }: { readonly game: DrawGuessView; readonly session: PlayerSession; readonly transport: DrawTransport; readonly onRoom: (room: AnyRoomView) => void; readonly compactGuess?: boolean }) {
   const task = game.task!;
-  const draft = useDraft(session, game, task, onRoom);
+  const draft = useDraft(session, game, task, onRoom, transport);
   return <DrawWorkSurface game={game} draft={draft} compactGuess={compactGuess}/>;
 }
 

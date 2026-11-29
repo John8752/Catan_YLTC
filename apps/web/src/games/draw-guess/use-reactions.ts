@@ -1,3 +1,4 @@
+import type { DrawTransport } from "./api.js";
 import { useEffect, useRef, useState } from "react";
 import type { DrawGuessPlayerCommand, PageReaction } from "@catan/game-core/draw-guess";
 import type { AnyRoomView } from "@catan/protocol/platform";
@@ -7,7 +8,7 @@ import { sendDrawCommand } from "./api.js";
 
 interface Click { readonly id: string; readonly command: Extract<DrawGuessPlayerCommand, { type: "react" }> }
 /** Mounted for the match, not an album: switching albums cannot drop queued clicks. */
-export function useReactions(session: PlayerSession, matchId: string, onRoom: (room: AnyRoomView) => void) {
+export function useReactions(session: PlayerSession, matchId: string, onRoom: (room: AnyRoomView) => void, transport?: DrawTransport) {
   const queue = useRef<Click[]>([]);
   const running = useRef(false), blocked = useRef(false), active = useRef(true);
   const callback = useRef(onRoom); callback.current = onRoom;
@@ -21,7 +22,7 @@ export function useReactions(session: PlayerSession, matchId: string, onRoom: (r
       while (active.current && queue.current.length > 0) {
         const click = queue.current[0]!;
         try {
-          const room = await sendDrawCommand(session, click.id, click.command);
+          const room = await sendDrawCommand(session, click.id, click.command, transport);
           if (!active.current) return;
           queue.current.shift(); setPending(queue.current.length); callback.current(room);
         } catch (reason) {

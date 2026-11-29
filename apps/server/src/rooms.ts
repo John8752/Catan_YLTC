@@ -218,6 +218,10 @@ export class RoomRegistry {
     const room = this.pokerRoom(this.requireRoom(roomId)); const member = this.credential(room, seatToken);
     return this.poker.command(room, member.id, commandId, command);
   }
+  acknowledgeDrawCommand(roomId: string, seatToken: string, commandId: string, command: Extract<DrawGuessPlayerCommand, { type: "submit" | "react" }>) {
+    const room = this.drawRoom(this.requireRoom(roomId));
+    return this.drawGuess.acknowledge(room, this.credential(room, seatToken).id, commandId, command);
+  }
   saveDrawDraft(roomId: string, seatToken: string, commandId: string, command: DrawDraftCommand) {
     const room = this.drawRoom(this.requireRoom(roomId));
     return this.drawGuess.checkpoint(room, this.credential(room, seatToken).id, commandId, command);

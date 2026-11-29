@@ -2,8 +2,24 @@ import type { DrawGuessPlayerCommand } from "@catan/game-core/draw-guess";
 import type { DrawDraftAck, DrawDraftCommand, DrawGuessRoomView, DrawGuessSettings } from "@catan/protocol/draw-guess";
 import { request } from "../../http.js";
 import { type PlayerSession } from "../../room-session.js";
-export function sendDrawCommand(session: PlayerSession, commandId: string, command: DrawGuessPlayerCommand): Promise<DrawGuessRoomView> {
-  return request(`/api/rooms/${encodeURIComponent(session.roomId)}/draw-guess/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ seatToken: session.seatToken, commandId, command }) });
+import type { RoomCommandAck } from "@catan/protocol/platform";
+import type { RoomUpdates } from "../../room-updates.js";
+import { confirmRoomCommand } from "../../lib/command-confirmation.js";
+
+export interface DrawTransport { updates: RoomUpdates; connected: boolean }
+export async function sendDrawCommand(session: PlayerSession, commandId: string, command: DrawGuessPlayerCommand, transport?: DrawTransport): Promise<DrawGuessRoomView> {
+  const ack = transport && (command.type === "submit" || command.type === "react");
+  const reply = await request<DrawGuessRoomView | RoomCommandAck>(`/api/rooms/${encodeURIComponent(session.roomId)}/draw-guess/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ seatToken: session.seatToken, commandId, command, ...(ack ? { responseMode: "ack" } : {}) }) });
+  if ("type" in reply) {
+    if (!transport) throw new Error("缺少对局连接");
+    await confirmRoomCommand(transport.updates, session, reply, { gameId: "draw-guess", commandId, matchId: command.matchId, connected: transport.connected });
+    const room = transport.updates.snapshot;
+    if (room?.gameId !== "draw-guess" || room.matchId !== command.matchId || room.game?.you.id !== session.playerId) throw new Error("操作确认的对局已改变");
+    return room;
+  }
+  if (reply.id !== session.roomId || reply.gameId !== "draw-guess" || reply.matchId !== command.matchId || reply.game?.you.id !== session.playerId)
+    throw new Error("操作确认的座位或对局不匹配");
+  return reply;
 }
 export async function saveDrawDraft(session: PlayerSession, commandId: string, command: DrawDraftCommand) {
   const reply = await request<DrawDraftAck | DrawGuessRoomView>(`/api/rooms/${encodeURIComponent(session.roomId)}/draw-guess/commands`, {

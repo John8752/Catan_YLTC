@@ -1,3 +1,4 @@
+import type { DrawTransport } from "./api.js";
 import { useEffect, useRef, useState } from "react";
 import type { Draft, EditablePage, DrawGuessPlayerCommand } from "@catan/game-core/draw-guess";
 import type { DrawGuessView } from "@catan/protocol/draw-guess";
@@ -10,7 +11,7 @@ import { draftKey, readDraft, writeDraft, removeDraft, pruneDrafts } from "./dra
 import { saveDrawDraft, sendDrawCommand } from "./api.js";
 
 /** Mounted with key=task.id. Each request remains scoped to that seat/match/task. */
-export function useDraft(session: PlayerSession, game: DrawGuessView, task: NonNullable<DrawGuessView["task"]>, onRoom: (room: AnyRoomView) => void) {
+export function useDraft(session: PlayerSession, game: DrawGuessView, task: NonNullable<DrawGuessView["task"]>, onRoom: (room: AnyRoomView) => void, transport?: DrawTransport) {
   const key = draftKey(session, game.id, task.id);
   const [draft, setDraft] = useState<Draft>(() => {
     const local = readDraft(window.localStorage, key, task.kind); const remote = task.draft;
@@ -81,7 +82,7 @@ export function useDraft(session: PlayerSession, game: DrawGuessView, task: NonN
     if (submitting || task.submitted || rerollPending.current) return;
     pending.current ??= { id: randomId(), command: { type: "submit", matchId: game.id, taskId: task.id, page: current.current.page } };
     const request = pending.current; setLocked(true); setSubmitting(true); setSubmitError(null);
-    try { const room = await sendDrawCommand(session, request.id, request.command); finished.current = true; removeDraft(window.localStorage, key); roomCallback.current(room); }
+    try { const room = await sendDrawCommand(session, request.id, request.command, transport); finished.current = true; removeDraft(window.localStorage, key); roomCallback.current(room); }
     catch (error) {
       if (error instanceof ApiError) {
         // Definite rejection means this content was not accepted; permit editing after validation errors.

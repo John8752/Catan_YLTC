@@ -1,3 +1,4 @@
+import { commandAck } from "../../platform/command-ack.js";
 import { DRAW_GUESS_PLAYER_LIMITS } from "@catan/game-core/draw-guess";
 import { randomUUID } from "node:crypto";
 import { DrawGuessError, createDrawGuess, executeDrawGuess, type DrawGuessPlayerCommand, type DrawGuessState } from "@catan/game-core/draw-guess";
@@ -34,6 +35,10 @@ export class DrawGuessRoomGame {
   command(room: DrawGuessRoomRecord, playerId: string, commandId: string, command: DrawGuessPlayerCommand): DrawGuessRoomView {
     this.apply(room, playerId, commandId, command);
     return this.project(room, playerId);
+  }
+  acknowledge(room: DrawGuessRoomRecord, playerId: string, commandId: string, command: Extract<DrawGuessPlayerCommand, { type: "submit" | "react" }>) {
+    this.apply(room, playerId, commandId, command);
+    return commandAck(room, commandId, room.game!);
   }
   checkpoint(room: DrawGuessRoomRecord, playerId: string, commandId: string, command: DrawDraftCommand): DrawDraftAck | DrawGuessRoomView {
     // A stale sequence can belong to another tab on this seat. Return the

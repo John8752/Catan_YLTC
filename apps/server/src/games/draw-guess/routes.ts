@@ -13,6 +13,8 @@ export function registerDrawGuessRoutes(app: FastifyInstance, registry: RoomRegi
   }, async (request, reply) => {
     try {
       const { seatToken, commandId, command, responseMode } = drawCommandSchema.parse(request.body);
+      if ((command.type === "submit" || command.type === "react") && responseMode === "ack")
+        return reply.send(registry.acknowledgeDrawCommand(request.params.roomId, seatToken, commandId, command));
       if (command.type === "draft" && responseMode === "draft_ack")
         return reply.send(registry.saveDrawDraft(request.params.roomId, seatToken, commandId, command));
       return reply.send(registry.executeDrawCommand(request.params.roomId, seatToken, commandId, command));

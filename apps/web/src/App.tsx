@@ -88,7 +88,7 @@ export function App() {
     if (view.game === null) return <LobbyRoom key={view.id} {...common} room={view} />;
     switch(view.gameId){
       case "catan":return <CatanTable key={view.id} {...common} room={view} updates={updates} snapshotEpoch={snapshotEpoch} compactAccountControl={compactAccountControl}/>;
-      case "draw-guess":return <DrawGuessTable key={view.id} {...common} room={view} snapshotEpoch={snapshotEpoch}/>;
+      case "draw-guess":return <DrawGuessTable key={view.id} {...common} room={view} updates={updates} snapshotEpoch={snapshotEpoch}/>;
       case "camel-up":return <CamelTable key={view.id} {...common} room={view} updates={updates} snapshotEpoch={snapshotEpoch}/>;
       case "carcassonne":return <CarcassonneTable key={view.id} {...common} room={view} updates={updates} snapshotEpoch={snapshotEpoch}/>;
       case "texas-holdem":return <PokerTable key={view.id} {...common} room={view} updates={updates} snapshotEpoch={snapshotEpoch}/>;

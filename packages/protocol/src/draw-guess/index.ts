@@ -44,7 +44,7 @@ export interface DrawDraftAck {
   readonly gameRevision: number;
 }
 export interface DrawGuessCommandRequest {
-  readonly responseMode?: "draft_ack";
+  readonly responseMode?: "draft_ack" | "ack";
   readonly seatToken: string;
   readonly commandId: string;
   readonly command: DrawGuessPlayerCommand;

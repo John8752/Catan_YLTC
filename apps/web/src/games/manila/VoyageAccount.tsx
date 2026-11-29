@@ -26,7 +26,7 @@ export function VoyageAccount({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button className="min-h-11" variant="outline">
+        <Button data-coach="balance" className="min-h-11" variant="outline">
           我的资产 · {g.you.cash} 比索
         </Button>
       </DialogTrigger>

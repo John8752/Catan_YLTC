@@ -43,24 +43,3 @@ export function practiceMove(state: ManilaState, action: ManilaAction) {
   }
   return next;
 }
-
-export function masterExample(state: ManilaState): ManilaAction {
-  switch (state.phase.kind) {
-    case "outfit":
-      return {
-        type: "launch",
-        purchase: null,
-        courses: [
-          { ware: "jade", position: 4 },
-          { ware: "silk", position: 3 },
-          { ware: "ginseng", position: 2 },
-        ],
-      };
-    case "roll":
-      return { type: "roll" };
-    case "settle":
-      return { type: "settle" };
-    default:
-      throw Error("当前应由练习者决定");
-  }
-}

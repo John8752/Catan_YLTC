@@ -60,10 +60,13 @@ export function ManilaGuide({
   turn?: string;
 }) {
   const [mode, setMode] = useState(practice);
+  const [open, setOpen] = useState(false);
   return (
     <Dialog
+      open={open}
       onOpenChange={(open) => {
         if (open) setMode(practice);
+        setOpen(open);
       }}
     >
       <DialogTrigger asChild>
@@ -72,42 +75,43 @@ export function ManilaGuide({
           {phase ? "玩法" : practice ? "跟着玩一轮" : "怎么玩"}
         </Button>
       </DialogTrigger>
-      <DialogContent
-        showCloseButton={false}
-        className="flex max-h-[calc(100dvh-3rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-[#fffbee] p-0 text-[#203c3c] motion-reduce:animate-none"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#d7c9ad] p-4">
-          <div>
-            <DialogTitle>{mode ? "练习一个航次" : "马尼拉玩法"}</DialogTitle>
-            <DialogDescription>
-              {phase
-                ? turn || "本局规则速查"
-                : mode
-                  ? "四人练习桌 · 固定骰序，可反复尝试"
-                  : "从第一次叫价到航次结算"}
-            </DialogDescription>
+      {mode ? (
+        <DialogContent
+          showCloseButton={false}
+          className="inset-0 block h-dvh w-screen max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-none border-0 bg-[#f3ecda] p-0 sm:max-w-none data-[state=open]:animate-none data-[state=closed]:animate-none"
+        >
+          <DialogTitle className="sr-only">马尼拉教学牌桌</DialogTitle>
+          <DialogDescription className="sr-only">跟着手指在牌桌上走一趟。可随时退出教学。</DialogDescription>
+          <PracticeVoyage leave={() => setOpen(false)} />
+        </DialogContent>
+      ) : (
+        <DialogContent
+          showCloseButton={false}
+          className="flex max-h-[calc(100dvh-3rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-[#fffbee] p-0 text-[#203c3c] motion-reduce:animate-none"
+        >
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#d7c9ad] p-4">
+            <div>
+              <DialogTitle>马尼拉玩法</DialogTitle>
+              <DialogDescription>
+                {phase ? turn || "本局规则速查" : "从第一次叫价到航次结算"}
+              </DialogDescription>
+            </div>
+            <DialogClose asChild>
+              <Button className="min-h-11" variant="outline">
+                {phase ? "回到牌桌" : "关闭"}
+              </Button>
+            </DialogClose>
           </div>
-          <DialogClose asChild>
-            <Button className="min-h-11" variant="outline">
-              {phase ? "回到牌桌" : "关闭"}
-            </Button>
-          </DialogClose>
-        </div>
-        <div key={String(mode)} className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4">
-          {mode ? (
-            <PracticeVoyage />
-          ) : (
-            <>
-              {!phase && (
-                <Button className="min-h-11" onClick={() => setMode(true)}>
-                  跟着玩一轮
-                </Button>
-              )}
-              <Reference key={phase} phase={phase} />
-            </>
-          )}
-        </div>
-      </DialogContent>
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4">
+            {!phase && (
+              <Button className="min-h-11" onClick={() => setMode(true)}>
+                跟着玩一轮
+              </Button>
+            )}
+            <Reference key={phase} phase={phase} />
+          </div>
+        </DialogContent>
+      )}
     </Dialog>
   );
 }

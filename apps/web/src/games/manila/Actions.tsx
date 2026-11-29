@@ -58,7 +58,7 @@ export function Actions({ g, send }: { g: ManilaView; send: (action: ManilaActio
         <Decision
           buttons={
             <>
-              <Button onClick={() => send({ type: "bid", amount: n })} disabled={!valid}>
+              <Button data-coach="bid" onClick={() => send({ type: "bid", amount: n })} disabled={!valid}>
                 出价
               </Button>
               <Button variant="outline" onClick={() => send({ type: "bid", amount: null })}>
@@ -122,6 +122,7 @@ export function Actions({ g, send }: { g: ManilaView; send: (action: ManilaActio
         <Decision
           buttons={
             <Button
+              data-coach="launch"
               disabled={total !== 9 || (!!purchase && Math.max(5, g.prices[purchase]) > funds)}
               onClick={() =>
                 send({
@@ -140,6 +141,7 @@ export function Actions({ g, send }: { g: ManilaView; send: (action: ManilaActio
               买入一股{" "}
               <select
                 className={field}
+                data-coach="purchase"
                 value={purchase}
                 onChange={(e) => setPurchase(e.target.value as Ware | "")}
               >
@@ -170,6 +172,7 @@ export function Actions({ g, send }: { g: ManilaView; send: (action: ManilaActio
                 {labels[w]}起点
                 <select
                   className={field}
+                  data-coach={"start-" + w}
                   value={offsets[i]}
                   onChange={(e) => setOffsets(offsets.map((n, j) => (j === i ? Number(e.target.value) : n)))}
                 >
@@ -196,7 +199,9 @@ export function Actions({ g, send }: { g: ManilaView; send: (action: ManilaActio
                 <Button variant="outline" onClick={() => setLeaving(false)}>
                   继续选岗位
                 </Button>
-                <Button onClick={() => send({ type: "place", target: null })}>确认停止派工</Button>
+                <Button data-coach="confirm-stop" onClick={() => send({ type: "place", target: null })}>
+                  确认停止派工
+                </Button>
               </>
             }
           >
@@ -228,11 +233,11 @@ export function Actions({ g, send }: { g: ManilaView; send: (action: ManilaActio
           buttons={
             <>
               {o && (
-                <Button onClick={() => send({ type: "place", target: o.target })}>
+                <Button data-coach="assign" onClick={() => send({ type: "place", target: o.target })}>
                   派往{labels[o.target]}
                 </Button>
               )}
-              <Button variant="outline" onClick={() => setLeaving(true)}>
+              <Button data-coach="stop" variant="outline" onClick={() => setLeaving(true)}>
                 本航次停止派工
               </Button>
             </>
@@ -363,7 +368,11 @@ export function Actions({ g, send }: { g: ManilaView; send: (action: ManilaActio
     case "roll":
       return (
         <Decision
-          buttons={<Button onClick={() => send({ type: "roll" })}>掷第 {g.rolls + 1} 次航行骰</Button>}
+          buttons={
+            <Button data-coach="roll" onClick={() => send({ type: "roll" })}>
+              掷第 {g.rolls + 1} 次航行骰
+            </Button>
+          }
         >
           <p className={hint}>
             {g.rolls === 0
@@ -376,7 +385,13 @@ export function Actions({ g, send }: { g: ManilaView; send: (action: ManilaActio
       );
     case "settle":
       return (
-        <Decision buttons={<Button onClick={() => send({ type: "settle" })}>分配收益并更新股价</Button>}>
+        <Decision
+          buttons={
+            <Button data-coach="settle" onClick={() => send({ type: "settle" })}>
+              分配收益并更新股价
+            </Button>
+          }
+        >
           <div className="flex flex-wrap gap-2">
             {g.punts.map((p) => (
               <span key={p.ware} className="rounded-md bg-[#ede7d5] px-2 py-1 text-sm">

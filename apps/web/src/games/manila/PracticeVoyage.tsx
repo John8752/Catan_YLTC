@@ -1,151 +1,178 @@
-import { fortune } from "@catan/game-core/manila";
-import { useState } from "react";
-import { cargoTerms, projectManila, type ManilaAction } from "@catan/protocol/manila";
-import { Button } from "../../components/ui/button.js";
-import { Actions } from "./Actions.js";
-import { VoyageTracks } from "./VoyageTracks.js";
-import { labels, phases } from "./labels.js";
-import { guidance, voyageGoal } from "./guide-content.js";
-import { firstVoyage, learner, masterExample, practiceMove } from "./practice-voyage.js";
+import { useRef, useState, type ChangeEvent, type MouseEvent } from "react";
+import { PLAYER_COLORS } from "@catan/game-core/primitives";
+import { projectManila, type ManilaAction } from "@catan/protocol/manila";
+import { TableSurface } from "./TableSurface.js";
+import { firstVoyage, learner, practiceMove } from "./practice-voyage.js";
+import { CoachSpotlight, type Lesson } from "./CoachSpotlight.js";
 
-export function PracticeVoyage() {
+export function PracticeVoyage({ leave }: { leave: () => void }) {
   const [state, setState] = useState(firstVoyage);
-  const [feedback, setFeedback] = useState("林船长已叫价 2 比索。你想掌舵，还是让他付钱？");
-  const [ledger, setLedger] = useState<string[]>([]);
+  const [intro, setIntro] = useState(true);
+  const [outfit, setOutfit] = useState<"purchase" | "start-jade" | "start-silk" | "launch">("purchase");
+  const [confirmStop, setConfirmStop] = useState(false);
+  const [watchRoll, setWatchRoll] = useState(false);
+  const [retry, setRetry] = useState(false);
+  const scene = useRef<HTMLDivElement>(null);
   const g = projectManila(state, learner);
-  const done = g.lastVoyage;
-  function send(action: ManilaAction) {
-    const next = practiceMove(state, action);
-    const after = projectManila(next, learner);
-    const cash = after.you.cash - g.you.cash;
-    const note = (() => {
-      switch (action.type) {
-        case "bid":
-          return after.master === learner
-            ? "其他商人退出，你赢得竞价。"
-            : "林船长得标，你保留现金，稍后仍可派工。";
-        case "launch":
-          return "三艘船已就位。先比较起点，再看各船的空位。";
-        case "place":
-          return action.target
-            ? "你的伙计已到" + labels[action.target] + "。其他商人也已完成本轮选择。"
-            : "你停止了本航次派工，已有岗位保留。";
-        case "roll":
-          return after.rolls === 3
-            ? "第三掷结束。看哪些船到了码头，哪些还需海盗决定去向或送修。"
-            : "第 " + after.rolls + " 掷结束。对照船位，看哪些货物更可能到港。";
-        case "settle":
-          return "本航次结算完成。";
-        default:
-          return "船位和岗位已按你的决定更新。";
-      }
-    })();
-    setFeedback(note + (cash ? ` 现金${cash > 0 ? "+" : ""}${cash} 比索。` : ""));
-    if (action.type === "settle") {
-      const crew = g.punts.flatMap((p) => {
-        const mine = p.crew.filter((id) => id === learner).length;
-        if (!mine) return [];
-        return [
-          p.destination === "port" && !p.plundered
-            ? labels[p.ware] +
-              "到港，" +
-              p.crew.length +
-              " 名伙计平分 " +
-              cargoTerms[p.ware].income +
-              " 比索，其中 " +
-              mine +
-              " 名是你的。"
-            : labels[p.ware] + "未带回船员货款。",
-        ];
-      });
-      setLedger((lines) => [
-        ...lines,
-        ...crew,
-        "结算收支 " + cash + " 比索（含岗位收益、修船赔付和新增借款）。",
-      ]);
-    } else if (cash || after.you.loans !== g.you.loans) {
-      const item = action.type === "place" && action.target ? labels[action.target] : phases[g.phase.kind];
-      setLedger((lines) => [
-        ...lines,
-        item +
-          " · 现金 " +
-          g.you.cash +
-          " → " +
-          after.you.cash +
-          " 比索" +
-          (after.you.loans > g.you.loans ? "（含自动抵押借款）" : ""),
-      ]);
+  const seats = g.players.map((p, i) => ({
+    id: p.id,
+    name: p.id === learner ? "你" : p.id,
+    color: PLAYER_COLORS[i]!,
+    isHost: i === 0,
+  }));
+  const cash = g.you.cash;
+  function lesson(): Lesson {
+    if (g.lastVoyage)
+      return {
+        target: "balance",
+        title: `你手里有 ${cash} 比索了`,
+        text: `刚才花了 3 块竞价、5 块买股、3 块上船。翡翠到港，你的伙计拿回 ${g.lastVoyage.cashChange} 块货款。那股翡翠现在还值 ${g.prices.jade} 块。实战就这样一趟趟赚钱。`,
+        next: "结束练习",
+      };
+    if (intro)
+      return {
+        target: "harbor",
+        title: "先认一眼这座港口",
+        text: "你有 30 块钱。我们来做一笔生意：派人坐船，船到了港，你就能分到钱。",
+        next: "开始竞价",
+      };
+    if (watchRoll) {
+      const jade = g.punts.find((p) => p.ware === "jade")!;
+      return jade.destination === "port"
+        ? {
+            target: "harbor",
+            title: "翡翠船靠岸了",
+            text: "看港湾下面的船名：翡翠旁边写着「到港」。你的伙计这趟能分钱了，等另外两条船走完再一起收。",
+            next: "看最后一掷",
+          }
+        : {
+            target: "harbor",
+            title: `翡翠走到了第 ${jade.position} 格`,
+            text: "刚才翡翠船从第 4 格往前走了 4 格。还没到港，钱还没到手。轮到你决定要不要再派人了。",
+            next: "回到派工",
+          };
     }
-    setState(next);
+    switch (g.phase.kind) {
+      case "auction":
+        return {
+          target: "bid",
+          title: "点「出价」，叫 3 块",
+          text: "林船长出了 2 块。比他多出 1 块，就有机会当港务长，决定哪艘船先走。",
+        };
+      case "outfit": {
+        switch (outfit) {
+          case "purchase":
+            return {
+              target: outfit,
+              title: "选「翡翠」，买一股",
+              text: "你赢了，付了 3 块。这趟我们送翡翠，先花 5 块买它一股。只要船到港，它的股价就会涨。",
+            };
+          case "start-jade":
+            return {
+              target: outfit,
+              title: "把翡翠的起点改成 4",
+              text: "数字越大，离港口越近。让你刚买的翡翠先走一格。",
+            };
+          case "start-silk":
+            return {
+              target: outfit,
+              title: "把丝绸的起点改成 2",
+              text: "三艘船一共只能分 9 格。翡翠多拿了一格，从丝绸这边挪一格给它。",
+            };
+          case "launch":
+            return {
+              target: outfit,
+              title: "点「确认启航」",
+              text: "三艘船现在从第 4、2、3 格出发。开船后，就轮到大家选位置赚钱了。",
+            };
+        }
+      }
+      case "place":
+        return g.rolls === 0
+          ? {
+              target: "assign",
+              title: "派一个伙计上翡翠船",
+              text: "点「派往翡翠」，船位费是 3 块。如果它到港，船上的伙计平分 36 块；没到港，这笔船费就白花了。",
+            }
+          : confirmStop
+            ? {
+                target: "confirm-stop",
+                title: "点「确认停止派工」",
+                text: "已经上船的伙计会留在船上。这一趟你不再派新人，下一趟还能再派。",
+              }
+            : {
+                target: "stop",
+                title: "这次先不加人",
+                text: "翡翠已经走到第 8 格，你的伙计还在船上。点「本航次停止派工」，把剩下的钱留在手里。",
+              };
+      case "roll":
+        return {
+          target: "roll",
+          title: `掷第 ${g.rolls + 1} 次骰子`,
+          text: [
+            "你的伙计上船了。每艘船看自己的骰子走几格，留意港湾里那艘翡翠船。",
+            "翡翠在第 8 格。越过第 13 格就能到港，这一掷看看它走多远。",
+            "看，翡翠已经进港了！还有船在海上。掷最后一次，看看谁能赶上。",
+          ][g.rolls]!,
+        };
+      case "settle":
+        return {
+          target: "settle",
+          title: "船靠岸了，点这里收钱",
+          text: "翡翠到了港，船上只有你的伙计，所以 36 块货款都归你。点一下，看看钱有没有进账。",
+        };
+      default:
+        throw Error("练习航次进入了未预期的阶段");
+    }
+  }
+  const current = lesson();
+  function change(e: ChangeEvent<HTMLDivElement>) {
+    const el = e.target;
+    if (!(el instanceof HTMLSelectElement) || el.dataset.coach !== outfit) return;
+    const choices = {
+      purchase: ["jade", "start-jade"],
+      "start-jade": ["4", "start-silk"],
+      "start-silk": ["2", "launch"],
+    } as const;
+    if (outfit === "launch") return;
+    const [value, next] = choices[outfit];
+    setRetry(el.value !== value);
+    if (el.value === value) setOutfit(next);
+  }
+  function click(e: MouseEvent<HTMLDivElement>) {
+    if ((e.target as HTMLElement).closest('[data-coach="stop"]')) setConfirmStop(true);
+  }
+  function send(action: ManilaAction) {
+    setState((prev) => practiceMove(prev, action));
+    if (action.type === "roll" && g.rolls < 2) setWatchRoll(true);
   }
   return (
-    <div className="space-y-3">
-      {!done && g.phase.kind === "auction" && <p className="text-sm leading-relaxed">{voyageGoal}</p>}
-      <div className="rounded-xl bg-[#193f45] p-3 text-[#fff5db]">
-        <p className="text-sm">
-          你的现金 <strong className="text-lg">{g.you.cash}</strong> 比索 · 贷款 {g.you.loans} 笔
-        </p>
-        <p className="text-sm">持股 · {g.you.shares.map((w) => labels[w]).join("、")}</p>
-        {!!g.punts.length && (
-          <figure className="mt-2 border-t border-white/20">
-            <VoyageTracks game={g} />
-          </figure>
-        )}
+    <>
+      <div ref={scene} onChange={change} onClick={click}>
+        <TableSurface
+          g={g}
+          seats={seats}
+          roomId="练习桌"
+          snapshotEpoch={0}
+          live
+          busy={false}
+          error={null}
+          host={false}
+          send={send}
+        />
       </div>
-      <p role="status" className="rounded-lg border-l-4 border-[#b18a47] bg-[#f3ead7] p-2 text-sm">
-        {feedback}
-      </p>
-      {done ? (
-        <>
-          <h3>你的第一份航次账本</h3>
-          {done.cargo.map((p) => (
-            <p key={p.ware}>
-              {labels[p.ware]} ·{" "}
-              {p.destination === "port" ? "到港，股价升至 " + g.prices[p.ware] : "进厂，股价不变"}
-              {p.plundered && " · 海盗分走货款"}
-            </p>
-          ))}
-          <ul className="space-y-1 rounded-lg bg-[#f3ead7] p-3 text-sm" aria-label="本航次个人收支">
-            {ledger.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-          <p>
-            结算前现金 {g.you.cash - done.cashChange}，结算后 {g.you.cash}。对比开航前的 30
-            比索，还要计入持股市值和贷款，才能看出总财富。
-          </p>
-          <p>
-            本次财富 <strong>{fortune(state, g.you)}</strong> 比索。实战将进入下一次竞价，直到一种货物涨到
-            30。
-          </p>
-          <Button
-            variant="outline"
-            className="min-h-11"
-            onClick={() => {
-              setState(firstVoyage());
-              setLedger([]);
-              setFeedback("换一种选择，比较这次的船位与收益。");
-            }}
-          >
-            重新练习
-          </Button>
-        </>
-      ) : (
-        <>
-          <h3 className="font-semibold">
-            {phases[g.phase.kind]} ·{" "}
-            {g.phase.kind !== "finished" && g.phase.actor === learner ? "轮到你了" : "观察港务长"}
-          </h3>
-          <p className="text-sm leading-relaxed">{guidance[g.phase.kind]}</p>
-          {g.phase.kind !== "finished" && g.phase.actor === learner ? (
-            <Actions key={g.revision} g={g} send={send} />
-          ) : (
-            <Button className="min-h-11" onClick={() => send(masterExample(state))}>
-              观看港务长{phases[g.phase.kind]}
-            </Button>
-          )}
-        </>
-      )}
-    </div>
+      <CoachSpotlight
+        key={current.target + g.revision}
+        scene={scene}
+        lesson={current}
+        retry={retry}
+        next={() => {
+          if (intro) setIntro(false);
+          else if (watchRoll) setWatchRoll(false);
+          else leave();
+        }}
+        leave={leave}
+      />
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { camelDelta } from "../../../packages/protocol/src/camel-up/stream.js";
-import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Browser, type Page, type WebSocketRoute } from "@playwright/test";
 import type { CamelRoomView } from "@catan/protocol/camel-up";
 import type { RoomSession } from "@catan/protocol/platform";
 import { createCamelUp, executeCamelUp, RACING_CAMELS } from "../../../packages/game-core/src/camel-up/index.js";
@@ -58,6 +58,8 @@ test("three seats place private bets, reconnect, finish and replay", async ({ br
     }
     expect(room.game?.phase.kind).toBe("finished");
     for (const { page } of tabs) await expect(page.getByLabel("最终金币排名")).toBeVisible();
+    const receiptButton = host.getByRole("dialog").getByRole("button", { name: /^(确认本段结算|看完了)$/ });
+    await host.addLocatorHandler(receiptButton, async () => { await receiptButton.click(); }, { noWaitAfter: true });
     await host.getByRole("button", { name: "再来一局", exact: true }).click(); await host.getByRole("button", { name: "开始骆驼大赛", exact: true }).click();
     expect((await snapshot(host, seats[0]!)).matchId).not.toBe(matchId);
   } finally { for (const tab of tabs) await tab.context.close(); }
@@ -335,5 +337,40 @@ test("taking a ticket keeps the idle WebGL track and spectator tile intact", asy
     await expect(page.locator("[data-camel-feedback]")).toHaveCount(0);
     await expect(arena).toHaveAttribute("data-draws", "0");
     await expect(arena).toHaveAttribute("data-removed-buffers", "0");
+  } finally { await context.close(); }
+});
+
+for (const mobile of [false, true]) test(`recovering the current race retains the zoomed board · ${mobile ? "phone" : "desktop"}`, async ({ browser, request }) => {
+  const [host] = await table(request);
+  const room: CamelRoomView = await (await request.post(`/api/rooms/${host!.roomId}/start`, { data: { seatToken: host!.seatToken } })).json();
+  const context = await browser.newContext({ ...(mobile ? primaryPhoneCases[1]!.options : {}), reducedMotion: "reduce" });
+  try {
+    await context.addInitScript(seat => localStorage.setItem("catan-yltc-seat", JSON.stringify(seat)), host);
+    const page = await context.newPage(), sockets: WebSocketRoute[] = [];
+    await page.routeWebSocket("**/ws?*", socket => {
+      sockets.push(socket);
+      socket.send(JSON.stringify({ type: "room_state", room }));
+    });
+    await page.goto("/");
+    const arena = page.getByTestId("three-arena"), canvas = arena.locator("canvas");
+    await expect(arena).toHaveAttribute("data-renderer", "three");
+    // Read the projection actually used by WebGL. DOM screenshots also capture
+    // transient controls and banners over the canvas during a reconnect.
+    const projection = () => canvas.evaluate(node => {
+      const gl = (node as HTMLCanvasElement).getContext("webgl2")!;
+      const program = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram;
+      return Array.from(gl.getUniform(program, gl.getUniformLocation(program, "projectionMatrix")!) as Float32Array);
+    });
+    const original = await canvas.elementHandle(), beforeZoom = await projection();
+    await page.getByRole("button", { name: "放大赛场" }).click();
+    const zoomed = await projection();
+    expect(zoomed).toHaveLength(16);
+    expect(zoomed).not.toEqual(beforeZoom);
+    sockets[0]!.close({ code: 1012 });
+    await expect.poll(() => sockets.length).toBe(2);
+    await expect(page.getByRole("button", { name: /摇动金字塔/ })).toBeEnabled();
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    expect(await original!.evaluate(node => node.isConnected)).toBe(true);
+    expect(await projection()).toEqual(zoomed);
   } finally { await context.close(); }
 });

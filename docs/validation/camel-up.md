@@ -126,3 +126,7 @@ Validation: `pnpm validate:camel-up --layer web` passed (typecheck, four game te
 - 覆盖 Chromium 桌面和 iPhone 16 / Pro Max 四个主要竖屏全画布及浏览器区域，截图检查门、格号、雕像及溢出；相机旋转/缩放、七层骆驼与 WebGL 丢失后的兼容操作通过。没有做真机/iOS Safari 验证。
 - 发布前执行 `pnpm validate:camel-up --build`，作用域为 camel-up 的核心、协议、服务器和网页，生产构建通过。
 - 结算弹窗方案已取消，没有包含在本次改动中。
+
+## 2026-11-29 带练与局部更新
+
+带练使用正式赛段票、观众牌、摇骰和结算控件。桌面可全键盘完成，手机沿用行动菜单。真实桌面局中，已有观众牌的静止赛道在玩家领取赛段票后新增的受测 WebGL 绘制和缓冲区删除均为 0。重连接回同一场比赛时复用赛道画布，棋子按恢复后的权威位置显示。 [六款游戏带练与验证范围](../design/table-practice.md)

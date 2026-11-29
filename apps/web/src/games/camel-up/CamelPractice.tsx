@@ -71,7 +71,7 @@ function Leg({ leave }: { leave: () => void }) {
   }
   const coach = (scene: RefObject<HTMLElement | null>, mode: RaceActionMode | null) =>
     <CoachSpotlight scene={scene} lesson={lesson(mode)} retry={false} next={next} leave={leave}/>;
-  if (mobile) return <MobileRaceTable game={game} playerId="you" boardGame={game} boardEpoch={0} effect={game.effect}
+  if (mobile) return <MobileRaceTable game={game} playerId="you" boardGame={game} effect={game.effect}
     busy={false} error={null} connectionState="live" onAction={submit} tileMode={tileMode} onTileMode={setTileMode}
     roomMenu={null} rules={null} settlementControl={null} soundControl={null} onStep={() => {}} coach={coach}/>;
   return <><div ref={desktop} className="camel-font min-h-dvh bg-[#153b3d] p-5 text-[#f8edce]">

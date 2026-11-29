@@ -24,14 +24,13 @@ function DrawingTask({ game, submit, leave }: { game: DrawGuessView; submit: (pa
     }
     if (inkReady) return { target: "submit", title: "画好了，点「完成并提交」", text: page.kind === "opening" ? "你的画会交给小林猜。你也会收到另一位朋友的画。" : "这一棒已经画完了。交稿后，我们一起翻开你最初那本画册。" };
     return page.kind === "opening"
-      ? { target: "canvas", title: "画给小林猜", text: "在画布上画一根蜡烛，再添一笔火苗。用手指或鼠标画，至少留下两笔。" }
+      ? { target: "canvas", title: "画给小林猜", text: "在画布上画一根蜡烛，再添一笔火苗。用手指或鼠标画两笔。用键盘时，按住空格，用方向键画线，松开就收笔。" }
       : { target: "canvas", title: "把「小船」画出来", text: "这是小安传给你的词。画一笔船身，再画一笔船帆，下一位就能看懂了。" };
   }
   return <>
-    <div ref={scene} style={viewport.style} className="mx-auto flex h-dvh max-w-3xl flex-col gap-2 bg-[#f5f1e9] p-2 text-slate-900"
-      onPointerUp={() => { if (page.kind !== "text" && page.strokes.filter(stroke => stroke.points.length > 1).length >= 2) setInkReady(true); }}>
+    <div ref={scene} style={viewport.style} className="mx-auto flex h-dvh max-w-3xl flex-col gap-2 bg-[#f5f1e9] p-2 text-slate-900">
       <h1 className="font-display text-lg font-semibold">传画猜词 <span className="text-sm font-normal">第 {task.step + 1} / {game.totalSteps} 轮</span></h1>
-      <DrawWorkSurface game={game} insidePracticeDialog compactGuess={viewport.compact} draft={{
+      <DrawWorkSurface game={game} onStrokeEnd={data => { if (data.strokes.filter(s => s.points.length > 1).length >= 2) setInkReady(true); }} insidePracticeDialog compactGuess={viewport.compact} draft={{
         page, change, submit: async () => submit(page), submitting: false, submitError: null,
         reroll: async () => {}, rerolling: false, rerollError: null, locked: false,
       }}/>

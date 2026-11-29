@@ -31,12 +31,17 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1280, hei
       async function draw() {
         await expect(cue("canvas").locator("[data-spotlight]")).toBeVisible();
         const canvas = target("canvas");
+        await expect.poll(() => canvas.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return box.width > 100 && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el;
+        })).toBe(true);
         const bounds = (await canvas.boundingBox())!;
         const x = Math.round(bounds.x + bounds.width / 2), y = Math.round(bounds.y + bounds.height / 2);
         for (const dx of [0, 20]) {
           if (device.name === "desktop") {
-            await page.mouse.move(x + dx, y); await page.mouse.down();
-            await page.mouse.move(x + dx + 12, y + 28, { steps: 4 }); await page.mouse.up();
+            await expect(canvas).toBeFocused();
+            await page.keyboard.press("ArrowRight"); await page.keyboard.down("Space");
+            await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowRight"); await page.keyboard.up("Space");
           } else {
             const touch = await context.newCDPSession(page);
             await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + dx, y }] });

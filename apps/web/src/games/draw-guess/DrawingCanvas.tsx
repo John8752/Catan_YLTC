@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { DRAW_COLORS, DRAW_BACKGROUNDS, DRAW_LIMITS, type DrawingData, type DrawingTool } from "@catan/game-core/draw-guess";
 import { cn } from "../../lib/utils.js";
 import { DrawingToolbar } from "./DrawingToolbar.js";
@@ -18,7 +18,7 @@ export function DrawingPreview({ strokes, background, label = "传来的画作" 
   }, [strokes, background]);
   return <canvas ref={ref} width={800} height={600} role="img" aria-label={label} className="block aspect-[4/3] w-full rounded-xl border border-slate-200 bg-white" />;
 }
-export function DrawingCanvas({ data, onChange, disabled }: { readonly data: DrawingData; readonly onChange: (data: DrawingData) => void; readonly disabled: boolean }) {
+export function DrawingCanvas({ data, onChange, disabled, onStrokeEnd }: { readonly data: DrawingData; readonly onStrokeEnd?: ((data: DrawingData) => void) | undefined; readonly onChange: (data: DrawingData) => void; readonly disabled: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), activePointer = useRef<number | null>(null);
   const history = useDrawingHistory(data, onChange);
   const latest = useRef(history.value); latest.current = history.value;
@@ -41,6 +41,9 @@ export function DrawingCanvas({ data, onChange, disabled }: { readonly data: Dra
     reconcileDrawing(ctx, painted.current, history.value);
     painted.current = history.value;
   }, [history.value]);
+  const hintId = useId();
+  const [cursor, setCursor] = useState<readonly [number, number] | null>(null);
+  const penKey = useRef(false);
   const count = () => latest.current.strokes.reduce((total, stroke) => total + stroke.points.length, 0);
   const position = (event: PointerEvent<HTMLCanvasElement>): readonly [number, number] => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -58,33 +61,70 @@ export function DrawingCanvas({ data, onChange, disabled }: { readonly data: Dra
     if (start) history.record(next);
     else history.continueGesture(next);
   }
-  function down(event: PointerEvent<HTMLCanvasElement>) {
-    if (disabled || activePointer.current !== null || (event.pointerType === "mouse" && event.button !== 0)) return;
-    if (latest.current.strokes.length >= DRAW_LIMITS.strokes || count() >= DRAW_LIMITS.points) { setLimit(true); return; }
-    event.preventDefault(); activePointer.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); setDrawing(true); setLimit(false);
-    publish({ ...latest.current, strokes: [...latest.current.strokes, { color, width: tool === "eraser" ? eraserWidth : width, tool, points: [position(event)] }] }, true);
+  function beginStroke(point: readonly [number, number]) {
+    if (latest.current.strokes.length >= DRAW_LIMITS.strokes || count() >= DRAW_LIMITS.points) { setLimit(true); return false; }
+    setDrawing(true); setLimit(false);
+    publish({ ...latest.current, strokes: [...latest.current.strokes, { color, width: tool === "eraser" ? eraserWidth : width, tool, points: [point] }] }, true);
+    return true;
   }
-  function move(event: PointerEvent<HTMLCanvasElement>) {
-    if (disabled || activePointer.current !== event.pointerId) return;
-    event.preventDefault();
+  function extendStroke(point: readonly [number, number]) {
     if (count() >= DRAW_LIMITS.points) { setLimit(true); return; }
     const strokes = latest.current.strokes, last = strokes.at(-1); if (!last) return;
-    const point = position(event), previous = last.points.at(-1)!;
+    const previous = last.points.at(-1)!;
     if (Math.hypot(point[0] - previous[0], point[1] - previous[1]) < 4) return;
     publish({ ...latest.current, strokes: [...strokes.slice(0, -1), { ...last, points: [...last.points, point] }] });
   }
+  function down(event: PointerEvent<HTMLCanvasElement>) {
+    if (disabled || penKey.current || activePointer.current !== null || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (!beginStroke(position(event))) return;
+    setCursor(null); event.preventDefault();
+    activePointer.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function move(event: PointerEvent<HTMLCanvasElement>) {
+    if (disabled || activePointer.current !== event.pointerId) return;
+    event.preventDefault(); extendStroke(position(event));
+  }
+  function keyDown(event: KeyboardEvent<HTMLCanvasElement>) {
+    if (disabled || activePointer.current !== null) return;
+    if (event.ctrlKey || event.metaKey) {
+      if (!drawing && ["z", "y"].includes(event.key.toLowerCase())) {
+        event.preventDefault(); if (event.shiftKey || event.key.toLowerCase() === "y") redo(); else undo();
+      }
+      return;
+    }
+    const [x, y] = cursor ?? [400, 300];
+    if (event.key === " ") {
+      event.preventDefault(); if (event.repeat || penKey.current) return;
+      setCursor([x, y]); penKey.current = beginStroke([x, y]); return;
+    }
+    const offsets: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const delta = offsets[event.key]; if (!delta) return;
+    event.preventDefault(); const step = event.shiftKey ? 32 : 8;
+    const point = [Math.max(0, Math.min(800, x + delta[0] * step)), Math.max(0, Math.min(600, y + delta[1] * step))] as const;
+    setCursor(point); if (penKey.current) extendStroke(point);
+  }
+  function liftKey() {
+    if (penKey.current) { penKey.current = false; setDrawing(false); onStrokeEnd?.(latest.current); }
+  }
   function up(event: PointerEvent<HTMLCanvasElement>) {
     if (activePointer.current !== event.pointerId) return;
-    activePointer.current = null; setDrawing(false); if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (event.type === "pointerup" && !disabled) extendStroke(position(event));
+    activePointer.current = null; setDrawing(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    onStrokeEnd?.(latest.current);
   }
   function undo() { setLimit(false); history.undo(); }
   function redo() { setLimit(false); history.redo(); }
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
     <div ref={space} className="min-h-0 flex-1">
     <div style={{ width: displayWidth }} className="relative mx-auto overflow-hidden rounded-2xl border-[3px] border-stone-600 shadow-sm">
-      <canvas ref={ref} width={800} height={600} data-coach="canvas" aria-label="画布" role="img" tabIndex={disabled ? -1 : 0} className={cn("block aspect-[4/3] w-full touch-none outline-offset-[-4px] focus-visible:outline-2", disabled ? "cursor-default" : "cursor-crosshair")}
+      <canvas ref={ref} width={800} height={600} data-coach="canvas" aria-describedby={hintId} aria-label="画布" role="img" tabIndex={disabled ? -1 : 0} className={cn("block aspect-[4/3] w-full touch-none outline-offset-[-4px] focus-visible:outline-2", disabled ? "cursor-default" : "cursor-crosshair")}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={() => { activePointer.current = null; setDrawing(false); }}
-        onKeyDown={(event) => { if (disabled || drawing || !(event.ctrlKey || event.metaKey)) return; if (event.key.toLowerCase() === "z") { event.preventDefault(); if (event.shiftKey) redo(); else undo(); } else if (event.key.toLowerCase() === "y") { event.preventDefault(); redo(); } }} />
+        onKeyDown={keyDown} onKeyUp={event => { if (event.key === " ") liftKey(); }}
+        onBlur={() => { liftKey(); setCursor(null); }} />
+      <span id={hintId} className="sr-only">方向键移动画笔，按住空格并按方向键画线，松开空格收笔。Shift 加快移动。</span>
+      {cursor && <span aria-hidden className="pointer-events-none absolute size-3 -translate-1/2 rounded-full border-2 border-black ring-1 ring-white" style={{ left: `${cursor[0] / 8}%`, top: `${cursor[1] / 6}%` }}/>}
+
       {history.value.strokes.length === 0 && <div className="pointer-events-none absolute inset-0 grid place-content-center text-center"><span className="rounded-full bg-stone-800/65 px-3 py-2 text-xs text-white">{disabled ? "选词后开始画画" : "手指滑动或拖动鼠标开始画画"}</span></div>}
     </div>
     </div>

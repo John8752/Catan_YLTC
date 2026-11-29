@@ -4,6 +4,8 @@ Current development/testing policy: [Scoped regression](./testing.md) and [ADR-0
 
 Test ownership/runner migration evidence: [Scoped infrastructure verification](./validation/scoped-testing.md).
 
+New games and changes to gameplay interactions follow the [game delivery and acceptance standard](./design/game-delivery.md).
+
 Current product areas:
 
 - **Manila**: [第一航次新手引导](./design/manila-onboarding.md)、[航运、派工与结算](./rules/manila.md)、[手机操作流程](./design/manila-mobile-flow.md)、[交互和渲染验收](./validation/manila.md)。

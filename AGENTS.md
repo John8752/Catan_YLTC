@@ -27,6 +27,14 @@
 - Draw-guess uses bounded Canvas 2D strokes under ADR-0014. Drafts and unrevealed pages are private; do not broadcast them or persist them to SQLite. Client commands bind to a match and task, not the global revision of simultaneous submissions.
 - Browser regression launches isolated test servers and in-memory SQLite; never reuse a running development server/database for acceptance.
 
+## Game delivery standard
+
+- For every new game, and when revising the corresponding flow of an existing game, follow [the game delivery and acceptance standard](docs/design/game-delivery.md). Record the game's decisions and evidence alongside its design. Existing transport exceptions remain governed by the applicable ADR.
+- Offer optional, individual guided play from the lobby. Reuse the actual table, controls, game commands, rules and player-safe projections. Spotlight one real target with a dark mask and pointing hand. Advance on the required action or value, then show its consequence. Keep practice isolated from the live room and always allow exit.
+- Design command acknowledgement and state delivery together. Show pending input immediately. Correlate a small ACK with the authoritative push, handle either arrival order and recover missing state without repeating an accepted move. Use seat-safe deltas for changing data or document why bounded snapshots suit this game.
+- **Every newly actionable decision for the local player must have a distinct turn notification sound and a visible next action.** Cover the opening move, consecutive decisions by the same seat, out-of-turn responses and simultaneous tasks. Respect mute and browser audio unlock. Deduplicate by decision, not render, packet or global revision.
+- Define sound and motion for meaningful actions and outcomes. Drive result feedback from confirmed player-visible transitions, preserve the static result with reduced motion, and never replay historical cues on reconnect. Verify notification counts, ACK/push ordering, recovery and mobile interactions in the affected game's scope.
+
 ## Architecture rules
 
 - `game-core` must not import React, Fastify, WebSocket, database code, clocks, or ambient randomness.

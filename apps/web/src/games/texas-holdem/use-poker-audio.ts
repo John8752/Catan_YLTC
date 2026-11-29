@@ -50,6 +50,7 @@ export function usePokerAudio(game: PokerView | null, epoch: number, live: boole
   }, [game, epoch, live]);
   const decision = game?.phase.kind === "betting" && game.phase.actorId === game.you.id
     ? `act/${game.handNumber}/${game.phase.street}/${game.revision}` : game?.canShowCards ? `show/${game.handNumber}` : null;
+  useEffect(() => () => audio.current?.stopTurn(), [game?.id, game?.you.id, decision, epoch, live]);
   const chime = useCallback(() => audio.current?.play("turn", delay.current), []);
   useDecisionCue(game ? `${game.id}/${game.you.id}` : null, decision, live && disconnectedEpoch.current !== epoch && enabled && ready, chime);
   function toggle() { const next = !enabled; preference.current = next; setEnabled(next); audio.current?.setMuted(!next); if (next) void unlock(); else setReady(false); try { localStorage.setItem(KEY, next ? "on" : "off"); } catch { /* Preference is optional. */ } }

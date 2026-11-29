@@ -3,7 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { createPoker, actPoker, freshDeck, DEFAULT_POKER_SETTINGS } from "@catan/game-core/texas-holdem";
 import { projectPoker } from "@catan/protocol/texas-holdem";
-const mock = vi.hoisted(() => ({ play: vi.fn(), stop: vi.fn(), setMuted: vi.fn(), unlock: vi.fn(async () => true), dispose: vi.fn() }));
+const mock = vi.hoisted(() => ({ play: vi.fn(), stop: vi.fn(), stopTurn: vi.fn(), setMuted: vi.fn(), unlock: vi.fn(async () => true), dispose: vi.fn() }));
 vi.mock("./poker-audio.js", () => ({ createPokerAudio: () => mock }));
 import { usePokerAudio } from "./use-poker-audio.js";
 afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear(); });

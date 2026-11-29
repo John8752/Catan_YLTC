@@ -37,7 +37,12 @@ export function createPokerAudio(makeContext = (): AudioContext | null => {
 }) {
   let context: AudioContext | null = null, muted = false, disposed = false;
   const sources = new Set<AudioBufferSourceNode>(), buffers = new Map<PokerSound, AudioBuffer>();
-  function stop() { for (const source of sources) { try { source.stop(); source.disconnect(); } catch { /* Already ended. */ } } sources.clear(); }
+  let turn: AudioBufferSourceNode | null = null;
+  function stopTurn() {
+    if (!turn) return;
+    turn.onended = null; sources.delete(turn); turn.stop(); turn.disconnect(); turn = null;
+  }
+  function stop() { turn = null; for (const source of sources) { try { source.stop(); source.disconnect(); } catch { /* Already ended. */ } } sources.clear(); }
   return {
     async unlock() {
       if (muted || disposed) return false;
@@ -53,11 +58,12 @@ export function createPokerAudio(makeContext = (): AudioContext | null => {
         let buffer = buffers.get(kind);
         if (!buffer) { const samples = pokerSoundSamples(kind, context.sampleRate); buffer = context.createBuffer(1, samples.length, context.sampleRate); buffer.copyToChannel(samples, 0); buffers.set(kind, buffer); }
         const source = context.createBufferSource(); source.buffer = buffer; source.connect(context.destination);
-        source.onended = () => { sources.delete(source); source.disconnect(); };
+        source.onended = () => { sources.delete(source); source.disconnect(); if (turn === source) turn = null; };
+        if (kind === "turn") { stopTurn(); turn = source; }
         sources.add(source); source.start(context.currentTime + Math.max(0, delay));
       } catch { /* Device interruptions remain silent. */ }
     },
-    stop,
+    stop, stopTurn,
     setMuted(value: boolean) { muted = value; if (muted) stop(); },
     dispose() { disposed = true; stop(); if (context && context.state !== "closed") void context.close().catch(() => {}); context = null; buffers.clear(); },
   };

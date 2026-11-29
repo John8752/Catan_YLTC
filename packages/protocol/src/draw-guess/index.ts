@@ -30,7 +30,21 @@ export interface DrawGuessRoomView extends RoomBaseView {
   readonly settings: DrawGuessSettings;
   readonly game: DrawGuessView | null;
 }
+export type DrawDraftCommand = Extract<DrawGuessPlayerCommand, { type: "draft" }>;
+export interface DrawDraftAck {
+  readonly type: "draft_ack";
+  readonly gameId: "draw-guess";
+  readonly roomId: string;
+  readonly playerId: string;
+  readonly matchId: string;
+  readonly taskId: string;
+  readonly commandId: string;
+  readonly sequence: number;
+  readonly roomRevision: number;
+  readonly gameRevision: number;
+}
 export interface DrawGuessCommandRequest {
+  readonly responseMode?: "draft_ack";
   readonly seatToken: string;
   readonly commandId: string;
   readonly command: DrawGuessPlayerCommand;

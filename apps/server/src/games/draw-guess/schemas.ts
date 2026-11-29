@@ -8,7 +8,7 @@ const page = z.discriminatedUnion("kind", [z.object({ kind: z.literal("text"), t
   z.object({ kind: z.literal("drawing"), ...drawing }).strict(),
   z.object({ kind: z.literal("opening"), word: z.string().max(DRAW_LIMITS.text), ...drawing }).strict()]);
 const scope = { matchId: z.string().min(1).max(100), taskId: z.string().min(1).max(220) };
-export const drawCommandSchema = z.object({ seatToken: z.string().min(1).max(100), commandId: z.string().min(1).max(100),
+export const drawCommandSchema = z.object({ responseMode: z.literal("draft_ack").optional(), seatToken: z.string().min(1).max(100), commandId: z.string().min(1).max(100),
   command: z.discriminatedUnion("type", [
     z.object({ type: z.literal("draft"), ...scope, sequence: z.number().int().positive().safe(), page }).strict(),
     z.object({ type: z.literal("reroll"), ...scope, sequence: z.number().int().positive().safe(), page: z.object({ kind: z.literal("opening"), word: z.string().max(DRAW_LIMITS.text), ...drawing }).strict() }).strict(),

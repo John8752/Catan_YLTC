@@ -4,9 +4,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createDrawGuess, executeDrawGuess, taskFor } from "@catan/game-core/draw-guess";
 import { projectDrawGuess } from "@catan/protocol/draw-guess";
 import { useDraft } from "./use-draft.js";
-import { sendDrawCommand } from "./api.js";
+import { saveDrawDraft, sendDrawCommand } from "./api.js";
 import { ApiError } from "../../http.js";
-vi.mock("./api.js", () => ({ sendDrawCommand: vi.fn() }));
+vi.mock("./api.js", () => ({ sendDrawCommand: vi.fn(), saveDrawDraft: vi.fn() }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear(); });
 it("retries a lost reroll response with the same receipt and recovers ink without the old word", async () => {
   const state = createDrawGuess("reroll", ["a", "b", "c"].map((id) => ({ id, name: id })), 40);
@@ -60,4 +60,20 @@ it("unlocks a server-rejected guess so the player can correct its length and res
   const calls = vi.mocked(sendDrawCommand).mock.calls;
   expect(calls[1]![1]).not.toBe(calls[0]![1]);
   expect(calls[1]![2]).toMatchObject({ page: { kind: "text", text: "猜".repeat(length) } });
+});
+
+it("reuses the private checkpoint receipt after a lost reply without refreshing the table", async () => {
+  vi.useFakeTimers();
+  try {
+    const game = projectDrawGuess(createDrawGuess("m", ["a", "b", "c"].map(id => ({ id, name: id })), 4), "a", null);
+    const session = { roomId: "ROOM", playerId: "a", seatToken: "token" }, onRoom = vi.fn();
+    const hook = renderHook(() => useDraft(session, game, game.task!, onRoom));
+    vi.mocked(saveDrawDraft).mockRejectedValueOnce(new Error("response lost")).mockResolvedValueOnce(null);
+    act(() => hook.result.current.change({ kind: "opening", word: game.task!.suggestions[0]!, strokes: [] }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(vi.mocked(saveDrawDraft).mock.calls).toHaveLength(2);
+    expect(vi.mocked(saveDrawDraft).mock.calls[1]).toEqual(vi.mocked(saveDrawDraft).mock.calls[0]);
+    expect(onRoom).not.toHaveBeenCalled();
+    hook.unmount();
+  } finally { vi.useRealTimers(); }
 });

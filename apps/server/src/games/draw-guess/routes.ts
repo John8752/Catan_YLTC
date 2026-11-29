@@ -11,7 +11,12 @@ export function registerDrawGuessRoutes(app: FastifyInstance, registry: RoomRegi
   app.post<{ Params: { roomId: string } }>("/api/rooms/:roomId/draw-guess/commands", {
     bodyLimit: 128 * 1024, config: { rateLimit: { max: 600, timeWindow: "1 minute", groupId: "draw-guess" } },
   }, async (request, reply) => {
-    try { const body = drawCommandSchema.parse(request.body); return reply.send(registry.executeDrawCommand(request.params.roomId, body.seatToken, body.commandId, body.command)); }
+    try {
+      const { seatToken, commandId, command, responseMode } = drawCommandSchema.parse(request.body);
+      if (command.type === "draft" && responseMode === "draft_ack")
+        return reply.send(registry.saveDrawDraft(request.params.roomId, seatToken, commandId, command));
+      return reply.send(registry.executeDrawCommand(request.params.roomId, seatToken, commandId, command));
+    }
     catch (error) { return sendError(reply, error); }
   });
 

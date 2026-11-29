@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { Draft, EditablePage, DrawGuessPlayerCommand } from "@catan/game-core/draw-guess";
-import type { DrawGuessRoomView, DrawGuessView } from "@catan/protocol/draw-guess";
+import type { DrawGuessView } from "@catan/protocol/draw-guess";
 import { ApiError } from "../../http.js";
 import { getRoom } from "../../api.js";
 import { type PlayerSession } from "../../room-session.js";
 import type { AnyRoomView } from "@catan/protocol/platform";
 import { randomId } from "../../lib/random-id.js";
 import { draftKey, readDraft, writeDraft, removeDraft, pruneDrafts } from "./drafts.js";
-import { sendDrawCommand } from "./api.js";
+import { saveDrawDraft, sendDrawCommand } from "./api.js";
 
 /** Mounted with key=task.id. Each request remains scoped to that seat/match/task. */
 export function useDraft(session: PlayerSession, game: DrawGuessView, task: NonNullable<DrawGuessView["task"]>, onRoom: (room: AnyRoomView) => void) {
@@ -18,6 +18,7 @@ export function useDraft(session: PlayerSession, game: DrawGuessView, task: NonN
   });
   const current = useRef(draft); current.current = draft;
   const saved = useRef(task.draft?.sequence ?? 0);
+  const checkpointId = useRef<{ sequence: number; id: string } | null>(null);
   const roomCallback = useRef(onRoom); roomCallback.current = onRoom;
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -50,8 +51,16 @@ export function useDraft(session: PlayerSession, game: DrawGuessView, task: NonN
       if (!active || inFlight || finished.current || pending.current || rerollPending.current || copy.sequence <= saved.current) return;
       inFlight = true;
       try {
-        const room: DrawGuessRoomView = await sendDrawCommand(session, randomId(), { type: "draft", matchId: game.id, taskId: task.id, sequence: copy.sequence, page: copy.page });
-        if (active) { saved.current = Math.max(saved.current, copy.sequence); roomCallback.current(room); }
+        if (checkpointId.current?.sequence !== copy.sequence) checkpointId.current = { sequence: copy.sequence, id: randomId() };
+        const room = await saveDrawDraft(session, checkpointId.current.id, { type: "draft", matchId: game.id, taskId: task.id, sequence: copy.sequence, page: copy.page });
+        if (!active) return;
+        const remote = room?.game?.task?.draft;
+        saved.current = Math.max(saved.current, remote?.sequence ?? copy.sequence);
+        if (remote && remote.sequence >= current.current.sequence && !pending.current && !rerollPending.current && !finished.current) {
+          current.current = remote;
+          setDraft(remote);
+        }
+        if (room) roomCallback.current(room);
       } catch (error) {
         if (active) {
           if (error instanceof ApiError && ["STALE_TASK", "STALE_MATCH"].includes(error.code)) {

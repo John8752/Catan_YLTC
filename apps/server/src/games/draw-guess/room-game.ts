@@ -1,7 +1,7 @@
 import { DRAW_GUESS_PLAYER_LIMITS } from "@catan/game-core/draw-guess";
 import { randomUUID } from "node:crypto";
 import { DrawGuessError, createDrawGuess, executeDrawGuess, type DrawGuessPlayerCommand, type DrawGuessState } from "@catan/game-core/draw-guess";
-import { DEFAULT_DRAW_GUESS_SETTINGS, REVEAL_INTERVAL_MS, REVEAL_INTRO_MS, projectDrawGuess, type DrawGuessRoomView, type DrawGuessSettings, type DrawGuessSettlementV1 } from "@catan/protocol/draw-guess";
+import { DEFAULT_DRAW_GUESS_SETTINGS, REVEAL_INTERVAL_MS, REVEAL_INTRO_MS, projectDrawGuess, type DrawDraftAck, type DrawDraftCommand, type DrawGuessRoomView, type DrawGuessSettings, type DrawGuessSettlementV1 } from "@catan/protocol/draw-guess";
 import type { RoomBase } from "../../room-base.js";
 import type { DrawGuessRoomRecord } from "./room-types.js";
 import type { MatchRepository } from "../../database/match-repository.js";
@@ -32,24 +32,35 @@ export class DrawGuessRoomGame {
     room.settings = { ...settings };
   }
   command(room: DrawGuessRoomRecord, playerId: string, commandId: string, command: DrawGuessPlayerCommand): DrawGuessRoomView {
+    this.apply(room, playerId, commandId, command);
+    return this.project(room, playerId);
+  }
+  checkpoint(room: DrawGuessRoomRecord, playerId: string, commandId: string, command: DrawDraftCommand): DrawDraftAck | DrawGuessRoomView {
+    // A stale sequence can belong to another tab on this seat. Return the
+    // authoritative private draft so the client can reconcile its version.
+    if (!this.apply(room, playerId, commandId, command)) return this.project(room, playerId);
+    return { type: "draft_ack", gameId: room.gameId, roomId: room.id, playerId, matchId: command.matchId,
+      taskId: command.taskId, sequence: command.sequence, commandId, roomRevision: room.revision, gameRevision: room.game!.revision };
+  }
+  private apply(room: DrawGuessRoomRecord, playerId: string, commandId: string, command: DrawGuessPlayerCommand): boolean {
     if (!room.game) throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始");
     if (room.game.id !== command.matchId) throw new RoomError("STALE_MATCH", "操作属于上一局，请刷新");
     const key = `${playerId}:${commandId}`;
-    if (command.type !== "draft" && room.appliedCommands.has(key)) return this.project(room, playerId);
+    if (command.type !== "draft" && room.appliedCommands.has(key)) return false;
     let next: DrawGuessState;
     try { next = executeDrawGuess(room.game, playerId, command); }
     catch (error) {
       if (error instanceof DrawGuessError) throw new RoomError(error.code, error.message);
       throw error;
     }
-    if (next === room.game) return this.project(room, playerId);
+    if (next === room.game) return false;
     this.settle(room, next);
     room.game = next; room.revision++;
     if (command.type !== "draft") room.appliedCommands.add(key);
     this.sync(room);
     // Drafts and replacement choices stay private; only the caller needs the response.
     if (command.type !== "draft" && command.type !== "reroll") this.notify(room);
-    return this.project(room, playerId);
+    return true;
   }
   private settle(room: DrawGuessRoomRecord, next: DrawGuessState) {
     if (next.phase.kind !== "finished" || room.game?.phase.kind === "finished" || !this.repository) return;

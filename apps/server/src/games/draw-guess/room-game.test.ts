@@ -26,6 +26,34 @@ function finishWork(registry: RoomRegistry, sessions: RoomSession[]) {
   }
 }
 describe("draw-guess server", () => {
+  it("acknowledges private checkpoints without echoing ink and reconciles old sequences only to their seat", async () => {
+    const { registry, host, sessions } = setup(6, null), app = await buildApp(registry);
+    const updates: AnyRoomView[] = [];
+    const unsubscribe = registry.subscribe(host.roomId, sessions[1]!.seatToken, room => updates.push(room));
+    updates.length = 0;
+    try {
+      const game = view(registry, host).game!, task = game.task!;
+      const points = Array.from({ length: 1500 }, (_, i) => [i % 800, i % 600]);
+      const command = { type: "draft", matchId: game.id, taskId: task.id, sequence: 2, page: {
+        kind: "opening", word: task.suggestions[0], strokes: [{ color: "#222222", width: 8, points }],
+      } };
+      const payload = { seatToken: host.seatToken, commandId: "checkpoint-2", responseMode: "draft_ack", command };
+      const url = `/api/rooms/${host.roomId}/draw-guess/commands`;
+      const response = await app.inject({ method: "POST", url, payload });
+      expect(response.statusCode).toBe(200);
+      const stored = view(registry, host);
+      expect(response.json()).toEqual({ type: "draft_ack", roomId: host.roomId, gameId: "draw-guess", playerId: host.playerId,
+        matchId: game.id, taskId: task.id, sequence: 2, commandId: "checkpoint-2", roomRevision: stored.revision, gameRevision: stored.game!.revision });
+      const bytes = Buffer.byteLength(response.body), full = Buffer.byteLength(JSON.stringify(stored));
+      expect(bytes).toBeLessThan(full / 20);
+      const stale = await app.inject({ method: "POST", url, payload: { ...payload, command: { ...command, sequence: 1 } } });
+      expect(stale.json<DrawGuessRoomView>().game!.task!.draft).toEqual({ sequence: 2, page: command.page });
+      expect(view(registry, host).revision).toBe(stored.revision);
+      expect(updates).toEqual([]);
+      expect(view(registry, sessions[1]!).game!.task!.draft).toBeNull();
+    } finally { unsubscribe(); await app.close(); }
+  });
+
   it("rerolls over HTTP privately, deduplicates retries and preserves the opening deadline", async () => {
     const { registry, host, sessions } = setup(6, null), app = await buildApp(registry);
     const original = view(registry, host).game!, other = view(registry, sessions[1]!).game!;

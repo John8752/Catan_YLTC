@@ -13,7 +13,7 @@ import type { PlayableRuleProfile, GameCommand } from "@catan/game-core/catan";
 import { type RoomView, type GameCommandResponse, type GameCommandReply, type GameHistoryPage } from "@catan/protocol/catan";
 import { type AnyRoomView, type GameType, type RoomSession, type LeaveRoomResponse } from "@catan/protocol/platform";
 import type { DrawGuessPlayerCommand } from "@catan/game-core/draw-guess";
-import type { DrawGuessRoomView, DrawGuessSettings } from "@catan/protocol/draw-guess";
+import type { DrawDraftCommand, DrawGuessRoomView, DrawGuessSettings } from "@catan/protocol/draw-guess";
 import type { AnyRoomRecord, RoomListener, Subscription } from "./room-types.js";
 import type { RoomBase } from "./room-base.js";
 import type { CatanRoomRecord } from "./games/catan/room-types.js";
@@ -217,6 +217,10 @@ export class RoomRegistry {
   executePokerCommand(roomId: string, seatToken: string, commandId: string, command: PokerCommand): RoomCommandAck {
     const room = this.pokerRoom(this.requireRoom(roomId)); const member = this.credential(room, seatToken);
     return this.poker.command(room, member.id, commandId, command);
+  }
+  saveDrawDraft(roomId: string, seatToken: string, commandId: string, command: DrawDraftCommand) {
+    const room = this.drawRoom(this.requireRoom(roomId));
+    return this.drawGuess.checkpoint(room, this.credential(room, seatToken).id, commandId, command);
   }
   executeDrawCommand(roomId: string, seatToken: string, commandId: string, command: DrawGuessPlayerCommand): DrawGuessRoomView {
     const room = this.drawRoom(this.requireRoom(roomId)); const member = this.credential(room, seatToken);

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import type { ManilaView } from "@catan/protocol/manila";
 import { boardPieces, type Pose, stationPose } from "./board-pieces.js";
 import { paint } from "./harbor-model.js";
@@ -16,7 +16,7 @@ export function HarborMap({
   epoch: number;
   live: boolean;
 }) {
-  const pieces = boardPieces(game),
+  const pieces = useMemo(() => boardPieces(game), [game.id, game.punts, game.pirates, game.posts, game.phase.kind]),
     svg = useRef<SVGSVGElement>(null);
   const previous = useRef<{ game: ManilaView; epoch: number; live: boolean; pieces: typeof pieces } | null>(
     null,
@@ -24,7 +24,7 @@ export function HarborMap({
   useLayoutEffect(() => {
     const prior = previous.current;
     previous.current = { game, epoch, live, pieces };
-    if (prior?.game === game && prior.epoch === epoch && prior.live === live) return;
+    if (prior?.pieces === pieces && prior.epoch === epoch && prior.live === live) return;
     const continuous =
       prior &&
       prior.live &&

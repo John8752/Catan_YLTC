@@ -51,3 +51,35 @@ it("keeps the same pending auction on credit updates and gives consecutive decis
   ] });
   expect(decision()).not.toBeNull(); expect(decision()).not.toBe(outfit);
 });
+
+it("assigns fresh decisions across consecutive rolls, pirate boarding and piloting", () => {
+  let state = createManila(["a", "b", "c"], [...wares, ...wares, ...wares], "a", "voyage");
+  state.phase = { kind: "roll", actor: "a" };
+  state.master = "a";
+  state.withdrawn = ["a", "b", "c"];
+  state.posts.smallPilot = "b";
+  state.pirates = ["c"];
+  state.punts = (["jade", "silk", "nutmeg"] as const).map(ware => ({
+    ware, position: 3, destination: "sea", crew: [], plundered: false,
+  }));
+  const seen = new Set<string>();
+  function expectDecision(actor: string) {
+    for (const viewer of ["a", "b", "c"]) {
+      const id = projectManila(state, viewer).decisionId;
+      if (actor === viewer) {
+        expect(id).not.toBeNull();
+        expect(seen.has(id!)).toBe(false);
+        seen.add(id!);
+      } else expect(id).toBeNull();
+    }
+  }
+  expectDecision("a");
+  state = executeManila(state, "a", { type: "roll" }, [5, 1, 1]);
+  expectDecision("a");
+  state = executeManila(state, "a", { type: "roll" }, [5, 1, 1]);
+  expectDecision("c");
+  state = executeManila(state, "c", { type: "board", ware: "jade" });
+  expectDecision("b");
+  state = executeManila(state, "b", { type: "pilot", moves: [] });
+  expectDecision("a");
+});

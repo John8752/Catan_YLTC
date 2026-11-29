@@ -35,8 +35,15 @@ for (const device of [{ name: "desktop", options: {} }, ...primaryPhoneCases]) {
         const page = await context.newPage();
         await traceHarbor(page);
         await page.addInitScript(() => {
+          // Unlock on the opening auction before any public event. The audio engine
+          // caches a separate buffer for each cue, so we can recognize later turn reminders.
+          let firstTurn: AudioBuffer | null = null;
           const original = AudioBufferSourceNode.prototype.start;
           AudioBufferSourceNode.prototype.start = function (...args) {
+            firstTurn ??= this.buffer;
+            const dataset = document.documentElement.dataset;
+            if (this.buffer === firstTurn) dataset.turns = String(1 + Number(dataset.turns ?? 0));
+            else dataset.publicCues = String(1 + Number(dataset.publicCues ?? 0));
             document.documentElement.dataset.harborCues = String(
               1 + Number(document.documentElement.dataset.harborCues ?? 0),
             );
@@ -56,6 +63,9 @@ for (const device of [{ name: "desktop", options: {} }, ...primaryPhoneCases]) {
             command: { matchId: g.id, expectedRevision: g.revision, action },
           });
         }
+        const turns = () => page.evaluate(() => Number(document.documentElement.dataset.turns ?? 0));
+        await page.getByRole("button", { name: "开启音效" }).click();
+        await expect.poll(turns).toBe(1);
         // Hold the network request: local feedback must precede the authoritative result.
         let allow!: () => void;
         const hold = new Promise<void>((resolve) => {
@@ -99,7 +109,9 @@ for (const device of [{ name: "desktop", options: {} }, ...primaryPhoneCases]) {
         await expect.poll(async () => (await view()).game!.revision).toBe(1);
         await act({ type: "bid", amount: null });
         await act({ type: "bid", amount: null });
+        await expect.poll(turns).toBe(2); // Won the auction and now prepares the boats.
         await page.getByRole("button", { name: /确认启航/ }).click();
+        await expect.poll(turns).toBe(3); // Same seat, first worker.
         await page.getByRole("button", { name: /派往/ }).click();
         await expect.poll(async () => (await view()).game!.revision).toBe(5);
         for (let i = 0; i < 3; i++) await act({ type: "place", target: null });
@@ -112,7 +124,8 @@ for (const device of [{ name: "desktop", options: {} }, ...primaryPhoneCases]) {
         );
         await expect(page.getByRole("button", { name: "关闭音效" })).toBeVisible();
         const cues = () => page.evaluate(() => Number(document.documentElement.dataset.harborCues ?? 0));
-        const cuesBefore = await cues();
+        const publicCues = () => page.evaluate(() => Number(document.documentElement.dataset.publicCues ?? 0));
+        const cuesBefore = await publicCues();
         const surface = page.locator("figure canvas");
         await expect(surface).toHaveAttribute("data-harbor-motion", "settled");
         const before = (await counts(page))!;
@@ -133,7 +146,7 @@ for (const device of [{ name: "desktop", options: {} }, ...primaryPhoneCases]) {
           info.outputPath("interaction.json"),
           JSON.stringify({ viewport: page.viewportSize(), feedbackMs, frameCount, draws }),
         );
-        await expect.poll(cues).toBe(cuesBefore + 1);
+        await expect.poll(publicCues).toBe(cuesBefore + 1);
         await page.getByRole("button", { name: "关闭音效" }).click();
         await page.reload();
         await expect(page.locator("figcaption")).toContainText("翡翠");
@@ -216,6 +229,8 @@ test("create in the catalog, join from a second browser, and keep the harbor idl
     const canvas = page.locator("figure canvas");
     await expect(canvas).toHaveAttribute("data-test-draws", /^[1-9]/);
     const before = await canvas.getAttribute("data-test-draws");
+    const buildsBefore = await canvas.getAttribute("data-harbor-piece-builds");
+    expect(Number(buildsBefore)).toBeGreaterThan(0);
     await page.getByRole("button", { name: "查看同桌公开状态" }).click();
     const publicList = page.getByRole("list", { name: "各座位公开状态" });
     const publicBefore = await publicList.innerText();
@@ -236,6 +251,7 @@ test("create in the catalog, join from a second browser, and keep the harbor idl
       .getByRole("button", { name: /返回棋盘/ })
       .click();
     expect(await canvas.getAttribute("data-test-draws")).toBe(before);
+    await expect(canvas).toHaveAttribute("data-harbor-piece-builds", buildsBefore!);
     await canvas.evaluate((el) => el.dispatchEvent(new Event("webglcontextlost", { cancelable: true })));
     await expect(page.getByRole("img", { name: "航道俯视图" })).toBeVisible();
     expect(errors).toEqual([]);

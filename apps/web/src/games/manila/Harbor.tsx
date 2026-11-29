@@ -78,19 +78,33 @@ export function Harbor(props: Props) {
     crew.frustumCulled = false;
     world.add(crew);
     const pose = new T.Object3D();
+    const crewSlots: { piece: BoardPiece; color: number }[] = [];
+    let visibleModels = new Set<string>();
+    let pieceBuilds = 0;
     let frame = 0,
       lastDraw = -Infinity,
       dirty = false;
     function drawPieces(pieces: Iterable<BoardPiece>) {
       let count = 0;
-      models.forEach((o) => (o.visible = false));
+      const shown = new Set<string>();
       for (const p of pieces) {
         if (p.kind === "worker") {
-          pose.position.set(p.x, p.y, p.z);
-          pose.scale.setScalar(p.size * 1.55);
-          pose.updateMatrix();
-          crew.setMatrixAt(count, pose.matrix);
-          crew.setColorAt(count++, colors.get(p.owner!)!);
+          const slot = crewSlots[count], old = slot?.piece, color = colors.get(p.owner!)!;
+          if (!old || old.x !== p.x || old.y !== p.y || old.z !== p.z || old.size !== p.size) {
+            pose.position.set(p.x, p.y, p.z);
+            pose.scale.setScalar(p.size * 1.55);
+            pose.updateMatrix();
+            crew.setMatrixAt(count, pose.matrix);
+            crew.instanceMatrix.addUpdateRange(count * 16, 16);
+            crew.instanceMatrix.needsUpdate = true;
+          }
+          const hex = color.getHex();
+          if (slot?.color !== hex) {
+            crew.setColorAt(count, color);
+            crew.instanceColor!.addUpdateRange(count * 3, 3);
+            crew.instanceColor!.needsUpdate = true;
+          }
+          crewSlots[count++] = { piece: p, color: hex };
           continue;
         }
         let obj = models.get(p.id);
@@ -108,14 +122,16 @@ export function Harbor(props: Props) {
           });
           models.set(p.id, obj);
         }
-        obj.visible = true;
-        obj.position.set(p.x, p.y, p.z);
-        obj.rotation.set(0, p.yaw, p.roll);
-        obj.scale.setScalar(p.size);
+        shown.add(p.id);
+        if (!obj.visible) obj.visible = true;
+        if (obj.position.x !== p.x || obj.position.y !== p.y || obj.position.z !== p.z) obj.position.set(p.x, p.y, p.z);
+        if (obj.rotation.y !== p.yaw || obj.rotation.z !== p.roll) obj.rotation.set(0, p.yaw, p.roll);
+        if (obj.scale.x !== p.size) obj.scale.setScalar(p.size);
       }
+      for (const id of visibleModels) if (!shown.has(id)) models.get(id)!.visible = false;
+      visibleModels = shown;
       crew.count = count;
-      crew.instanceMatrix.needsUpdate = true;
-      if (crew.instanceColor) crew.instanceColor.needsUpdate = true;
+      crewSlots.length = count;
     }
     function schedule() {
       if (!frame && onScreen && !document.hidden) frame = requestAnimationFrame(render);
@@ -149,6 +165,7 @@ export function Harbor(props: Props) {
       if (continuous && sameColors && prior.game.punts === p.game.punts && prior.game.posts === p.game.posts
         && prior.game.pirates === p.game.pirates && prior.game.phase.kind === p.game.phase.kind) return;
       const pieces = boardPieces(p.game);
+      canvas.dataset.harborPieceBuilds = String(++pieceBuilds);
       const key = JSON.stringify([pieces, p.members.map((m) => [m.id, m.color])]);
       if (continuous && signature === key) return;
       signature = key;

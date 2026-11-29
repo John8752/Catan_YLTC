@@ -26,6 +26,14 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1440, hei
     await route.fulfill({ json: { type: "command_ack", commandId: body.commandId, roomId: room.id, gameId: room.gameId, matchId: room.matchId, roomRevision: room.revision, gameRevision: state.revision } });
   });
   try {
+    await page.addInitScript(() => {
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function(when) {
+        document.documentElement.dataset.notes = String(1 + Number(document.documentElement.dataset.notes ?? 0));
+        start.call(this, when);
+      };
+    });
+    const notes = () => page.evaluate(() => Number(document.documentElement.dataset.notes ?? 0));
     await page.goto("/"); const arena = page.locator('[data-carc-renderer="ready"]');
     await expect(arena).toHaveAttribute("data-tile-count", "1"); expect(reads).toBe(0);
     const counters = page.locator("[data-carc-candidate-builds]");
@@ -48,6 +56,7 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1440, hei
     };
     socket.send(JSON.stringify(encode(room)));
     await page.getByRole("button", { name: "房间菜单", exact: true }).click();
+    await expect.poll(notes).toBe(2); // First interaction unlocks the current player’s two-note turn cue.
     await expect(page.getByRole("dialog").getByText("改名的朋友", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
@@ -68,5 +77,19 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1440, hei
     await expect.poll(() => connections).toBe(2);
     await expect(arena).toHaveAttribute("data-tile-count", "3");
     expect(commands).toBe(1); expect(reads).toBe(1); expect(errors).toEqual([]);
+    expect(await notes()).toBe(2); // Changing a name and recovering other players’ turns stay quiet.
+    for (const actor of ["p3", "p4", "p5"]) {
+      const g = projectCarcassonne(state, actor);
+      if (g.phase.kind !== "turn") throw Error("Expected the next placement");
+      const placement = g.placements[0]!;
+      state = executeCarcassonne(state, actor, { type: "place", matchId: state.id, turn: g.phase.turn,
+        x: placement.x, y: placement.y, rotation: placement.rotation, meeple: null });
+      room = { ...roomFor(state), revision: room.revision + 1 };
+      const frame = JSON.stringify(encode(room));
+      socket.send(frame);
+      socket.send(frame);
+      await expect(arena).toHaveAttribute("data-tile-count", String(state.board.length));
+      await expect.poll(notes).toBe(actor === "p5" ? 4 : 2);
+    }
   } finally { await context.close(); }
 });

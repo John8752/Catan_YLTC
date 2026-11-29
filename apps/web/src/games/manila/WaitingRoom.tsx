@@ -1,3 +1,4 @@
+import { ManilaGuide } from "./ManilaGuide.js";
 import { manilaPlayerLimits } from "@catan/game-core/manila";
 import type { ManilaRoomView } from "@catan/protocol/manila";
 import { RoomLobby, changeWaitingRoom, type WaitingProps } from "../../components/lobby/RoomLobby.js";
@@ -15,12 +16,18 @@ export function ManilaWaitingRoom(props: WaitingProps<ManilaRoomView>) {
       summary="每人 30 比索、两股股票 · 总财富最高者获胜"
       startLabel="开始马尼拉航运"
       preview={
-        <WorldPreview
-          gameId="manila"
-          seated={room.members.length}
-          capacity={manilaPlayerLimits.max}
-          className="h-[300px] sm:h-[430px] lg:h-[min(40vh,390px)]"
-        />
+        <>
+          <div className="flex gap-2 py-2">
+            <ManilaGuide />
+            <ManilaGuide practice />
+          </div>
+          <WorldPreview
+            gameId="manila"
+            seated={room.members.length}
+            capacity={manilaPlayerLimits.max}
+            className="h-[300px] sm:h-[430px] lg:h-[min(40vh,390px)]"
+          />
+        </>
       }
       onShuffle={() => changeWaitingRoom(props, () => shuffleRoomMembers(session, room.revision))}
       settings={

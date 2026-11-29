@@ -16,6 +16,7 @@ import { adoptLegacyTabSession, createPlayerSessionStore, seatSlotFromLocation }
 adoptLegacyTabSession(window.sessionStorage, window.localStorage);
 const playerSessionStore = createPlayerSessionStore(window.localStorage, seatSlotFromLocation(window.location.search));
 const PokerTable = lazy(() => import("./games/texas-holdem/PokerTable.js").then((module) => ({ default: module.PokerTable })));
+const ManilaGuide = lazy(() => import("./games/manila/ManilaGuide.js").then(m => ({ default: m.ManilaGuide })));
 const ManilaTable = lazy(() => import("./games/manila/ManilaTable.js").then((module) => ({ default: module.ManilaTable })));
 const CatanTable = lazy(() => import("./games/catan/CatanTable.js").then((module) => ({ default: module.CatanTable })));
 const DrawGuessTable = lazy(() => import("./games/draw-guess/DrawGuessTable.js").then((module) => ({ default: module.DrawGuessTable })));
@@ -79,7 +80,7 @@ export function App() {
   async function handleReplay() { if (session && room?.matchId) await runBusy(async () => setRoom(await returnToLobby(session, room.matchId!))); }
   const accountControl = <AccountControl account={account} session={session} onLogin={installAccount} onLogout={clearAccount} onProfile={setAccount} />;
   const compactAccountControl = <AccountControl compact account={account} session={session} onLogin={installAccount} onLogout={clearAccount} onProfile={setAccount} />;
-  if (!session) return <Welcome busy={busy || !authReady} error={error} onCreate={handleCreate} onJoin={handleJoin} accountControl={accountControl} compactAccountControl={compactAccountControl} defaultPlayerName={account?.displayName ?? ""} />;
+  if (!session) return <Welcome gameGuides={{ manila: <Suspense fallback={null}><div className="mb-3"><ManilaGuide /></div></Suspense> }} busy={busy || !authReady} error={error} onCreate={handleCreate} onJoin={handleJoin} accountControl={accountControl} compactAccountControl={compactAccountControl} defaultPlayerName={account?.displayName ?? ""} />;
   if (!room) return <main className="loading-table"><span className="brand-mark" aria-hidden="true">⬡</span><p>{error ?? "正在重新铺好桌面…"}</p>
     <button className="quiet-button" type="button" onClick={clearCurrentSession}>返回大厅选择游戏</button></main>;
   const common = { session, busy, error, connectionState, accountControl, setRoom, runBusy, handleStart, handleLeave, handleDisband, onReturnToLobby: handleReplay };

@@ -110,7 +110,7 @@ export function Actions({ g, send }: { g: ManilaView; send: (action: ManilaActio
                 ? `可叫价 ${minimum} 至 ${funds} 比索。`
                 : n > g.you.cash
                   ? "成交时将自动抵押股票补足现金。"
-                  : "仅得标者付款，并决定买股和备航。"}
+                  : "得标后可买股、选货并安排起点。先看看自己的持股，记得留钱派工。"}
           </p>
         </Decision>
       );

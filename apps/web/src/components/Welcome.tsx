@@ -6,10 +6,11 @@ import { WorldPreview } from "./lobby/WorldPreview.js";
 import { PRESENTATIONS, GAME_TITLE_FONTS, entryField } from "./lobby/presentation.js";
 
 export interface WelcomeProps {
+  readonly gameGuides?: Partial<Record<GameType, ReactNode>>;
   readonly accountControl?: ReactNode; readonly compactAccountControl?: ReactNode; readonly defaultPlayerName?: string; readonly busy: boolean; readonly error: string | null;
   readonly onCreate: (playerName: string, gameId: GameType) => void; readonly onJoin: (roomId: string, playerName: string) => void;
 }
-export function Welcome({ busy, error, onCreate, onJoin, accountControl, compactAccountControl, defaultPlayerName = "" }: WelcomeProps) {
+export function Welcome({ busy, error, onCreate, onJoin, gameGuides, accountControl, compactAccountControl, defaultPlayerName = "" }: WelcomeProps) {
   const [playerName, setPlayerName] = useState("");
   const [gameId, setGameId] = useState<GameType>(DEFAULT_GAME_ID);
   const [roomId, setRoomId] = useState("");
@@ -41,6 +42,7 @@ export function Welcome({ busy, error, onCreate, onJoin, accountControl, compact
           <div className="rounded-2xl bg-[#f4eddb] p-4 text-[#233c35] shadow-[0_18px_45px_#041e2230] sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-3"><h2 className={cn("mb-0 text-[1.375rem] leading-normal", GAME_TITLE_FONTS[gameId])} aria-live="polite">{game.name}</h2><span className="flex shrink-0 items-center gap-1.5 text-ui text-[#566354]"><Users className="size-4" />{game.players}</span></div>
             <p className="mb-6 max-w-prose text-ui leading-relaxed text-[#566354]">{game.description}</p>
+            {gameGuides?.[gameId]}
             <label className="mb-2 block text-ui font-medium" htmlFor="player-name">显示名称</label>
             <input id="player-name" className={entryField} value={playerName} maxLength={24} placeholder="朋友怎么称呼你？" autoComplete="nickname" onChange={(e) => setPlayerName(e.target.value)} disabled={busy} />
             <form onSubmit={handleCreate} className="mt-3"><button className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#275b50] px-3 text-base font-semibold text-[#fff9e9] hover:bg-[#1e4a40] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#275b50]" type="submit" disabled={busy || !playerName.trim()}><Plus className="size-5" />{busy ? "正在准备桌面…" : `创建${game.name}房间`}</button></form>

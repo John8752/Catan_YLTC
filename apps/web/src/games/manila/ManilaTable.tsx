@@ -1,3 +1,4 @@
+import { ManilaGuide } from "./ManilaGuide.js";
 import { type ManilaAction, type ManilaCommand, type ManilaRoomView } from "@catan/protocol/manila";
 import type { WaitingProps } from "../../components/lobby/RoomLobby.js";
 import type { RoomUpdates } from "../../room-updates.js";
@@ -166,14 +167,17 @@ export function ManilaTable({
                   </p>
                 )}
               </div>
-              <VoyageAccount
-                key={finished ? "finished" : "playing"}
-                g={g}
-                name={name}
-                disabled={blocked}
-                send={send}
-                error={error}
-              />
+              <div className="ml-auto flex items-center gap-1">
+                <ManilaGuide phase={g.phase.kind} turn={turnLabel} />
+                <VoyageAccount
+                  key={finished ? "finished" : "playing"}
+                  g={g}
+                  name={name}
+                  disabled={blocked}
+                  send={send}
+                  error={error}
+                />
+              </div>
             </div>
             <PhaseFeedback game={g} members={seats} epoch={snapshotEpoch} live={live} />
             {error && <p role="alert">{error}</p>}

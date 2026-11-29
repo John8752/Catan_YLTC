@@ -6,7 +6,7 @@ Test ownership/runner migration evidence: [Scoped infrastructure verification](.
 
 Current product areas:
 
-- **Manila**: [航运、派工与结算](./rules/manila.md)、[手机操作流程](./design/manila-mobile-flow.md)、[交互和渲染验收](./validation/manila.md)。
+- **Manila**: [第一航次新手引导](./design/manila-onboarding.md)、[航运、派工与结算](./rules/manila.md)、[手机操作流程](./design/manila-mobile-flow.md)、[交互和渲染验收](./validation/manila.md)。
 
 - **Texas-holdem**: [Rules and modes](./rules/texas-holdem.md), [Table design](./design/texas-holdem.md), [Wepoker interaction requirements](./design/texas-holdem-interaction-requirements.md), [Validation](./validation/texas-holdem.md).
 

@@ -304,3 +304,36 @@ for (const viewport of [null,...primaryPhoneCases]) test(`sandstone sphinx and 1
     }
   } finally {await context.close();}
 });
+
+test("taking a ticket keeps the idle WebGL track and spectator tile intact", async ({ browser, request }) => {
+  const seats = await table(request), host = seats[0]!;
+  const { context, page } = await seatPage(browser, host, { reducedMotion: "reduce" });
+  try {
+    await page.getByRole("button", { name: "开始骆驼大赛" }).click();
+    const arena = page.getByTestId("three-arena");
+    await expect(arena).toHaveAttribute("data-renderer", "three");
+    async function command(index: number, action: object) {
+      const seat = seats[index]!, room = await snapshot(page, seat);
+      const response = await request.post(`/api/rooms/${seat.roomId}/camel-up/commands`, { data: {
+        commandId: "render-" + index, seatToken: seat.seatToken,
+        command: { ...action, matchId: room.matchId, expectedRevision: room.game!.revision },
+      } });
+      expect(response.ok()).toBe(true);
+    }
+    await command(0, { type: "tile", space: 7, side: "cheer" });
+    await expect(page.locator("[data-camel-feedback=tile]")).toBeVisible();
+    await expect(page.locator("[data-camel-feedback]")).toHaveCount(0);
+    await arena.evaluate(node => {
+      const gl = node.querySelector("canvas")!.getContext("webgl2")!;
+      const draw = gl.drawElements.bind(gl), remove = gl.deleteBuffer.bind(gl);
+      node.dataset.draws = "0"; node.dataset.removedBuffers = "0";
+      gl.drawElements = (...args) => { node.dataset.draws = String(Number(node.dataset.draws) + 1); draw(...args); };
+      gl.deleteBuffer = buffer => { node.dataset.removedBuffers = String(Number(node.dataset.removedBuffers) + 1); remove(buffer); };
+    });
+    await command(1, { type: "ticket", camel: "red" });
+    await expect(page.locator("[data-camel-feedback=ticket]")).toBeVisible();
+    await expect(page.locator("[data-camel-feedback]")).toHaveCount(0);
+    await expect(arena).toHaveAttribute("data-draws", "0");
+    await expect(arena).toHaveAttribute("data-removed-buffers", "0");
+  } finally { await context.close(); }
+});

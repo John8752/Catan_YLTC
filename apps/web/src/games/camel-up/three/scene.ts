@@ -52,8 +52,8 @@ export function createArena(container: HTMLDivElement, initial: ArenaState, onFa
   const camels = new Map<Camel, THREE.Group>();
   for (const camel of ["blue", "green", "yellow", "red", "purple", "black", "white"] as const) { const model = makeCamel(camel); world.add(model); camels.set(camel, model); }
   const spectators = new THREE.Group(); world.add(spectators);
-  let state = initial, frame = 0, disposed = false, moving = false, first = true, actionAt = -10_000, effectRevision = -1, stackPadding = 0, spectatorSignature = "", soundBeat = -1;
-  let targets = new Map<Camel, { position: THREE.Vector3; from: THREE.Vector3; rotation: number; at: number; fromSpace: number; toSpace: number; delay: number; carried: boolean; landing: number; tile: boolean }>();
+  let state = initial, frame = 0, disposed = false, moving = false, first = true, actionAt = -10_000, effectRevision = -1, stackPadding = 0, soundBeat = -1;
+  const targets = new Map<Camel, { position: THREE.Vector3; from: THREE.Vector3; rotation: number; at: number; fromSpace: number; toSpace: number; delay: number; carried: boolean; landing: number; tile: boolean }>();
   const die = makeDie(world);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   function draw() { if (!disposed) renderer.render(scene, camera); }
@@ -95,7 +95,7 @@ export function createArena(container: HTMLDivElement, initial: ArenaState, onFa
       if (landed !== undefined) {
         const t = reduced.matches ? 1 : Math.min(1, (now - landed) / 420);
         child.position.y = (1 - t) * .8; child.scale.setScalar(.85 + .15 * t);
-        if (t < 1) remains = true;
+        if (t < 1) remains = true; else delete child.userData.landedAt;
       }
     }
     const rolling = state.effect?.type === "roll";
@@ -127,33 +127,40 @@ export function createArena(container: HTMLDivElement, initial: ArenaState, onFa
     for (const texture of textures) texture.dispose();
   }
   function update(next: ArenaState) {
-    const changed = next.game?.revision !== state.game?.revision || first;
-    const previousStacks = state.game?.stacks ?? defaultStacks;
-    state = next;
-    const tallest = Math.max(1, ...Object.values(state.game?.stacks ?? defaultStacks).map(stack => stack.length));
-    const padding = Math.max(0, tallest - 3) * 1.1;
-    if (padding !== stackPadding) { stackPadding = padding; resize(); }
-    container.dataset.stackDepth = String(tallest);
-    if (changed) targets = new Map();
-    for (const [rawSpace, stack] of Object.entries(state.game?.stacks ?? defaultStacks)) {
-      const pos = track[Math.max(0, Math.min(15, Number(rawSpace) - 1))]!;
-      stack.forEach((camel, layer) => {
-        const model = camels.get(camel)!;
-        // Feet rest on the previous camel’s broad hump, rather than floating.
-        const position = new THREE.Vector3(pos.x, .44 + layer * CAMEL_STACK_STEP, pos.z);
-        const rotation = Math.atan2(Math.cos(pos.angle) * 6.25, Math.sin(pos.angle) * 5.48) + (camel === "black" || camel === "white" ? Math.PI : 0);
-        if (changed) {
-          const roll = state.effect?.type === "roll" ? state.game?.lastRoll : null;
-          const carried = Boolean(roll?.movement?.carried.includes(camel));
-          targets.set(camel, { position, from: first || reduced.matches ? position.clone() : model.position.clone(), rotation,
+    const previous = state;
+    state = next; // Input handlers can change without changing any pixels.
+    const stacks = next.game?.stacks ?? defaultStacks, oldStacks = previous.game?.stacks ?? defaultStacks;
+    const roll = next.effect?.type === "roll" ? next.game?.lastRoll : null;
+    const lastRollRevision = previous.effect?.type === "roll" ? previous.effect.revision : null;
+    const rollRevision = roll ? next.effect?.revision : null;
+    let dirty = first || rollRevision !== lastRollRevision
+      || next.tileSpaces.length !== previous.tileSpaces.length
+      || next.tileSpaces.some(space => !previous.tileSpaces.includes(space));
+    if (first || stacks !== oldStacks || rollRevision !== lastRollRevision) {
+      const tallest = Math.max(1, ...Object.values(stacks).map(stack => stack.length));
+      const padding = Math.max(0, tallest - 3) * 1.1;
+      if (padding !== stackPadding) { stackPadding = padding; resize(); }
+      container.dataset.stackDepth = String(tallest);
+      for (const [raw, stack] of Object.entries(stacks)) {
+        const space = Number(raw), pos = track[Math.max(0, Math.min(15, space - 1))]!;
+        stack.forEach((camel, layer) => {
+          const height = .44 + layer * CAMEL_STACK_STEP, target = targets.get(camel);
+          const carried = Boolean(roll?.movement.carried.includes(camel));
+          if (target?.toSpace === space && target.position.y === height && target.carried === carried
+            && !(carried && rollRevision !== lastRollRevision)) return;
+          dirty = true;
+          const model = camels.get(camel)!, position = new THREE.Vector3(pos.x, height, pos.z);
+          const rotation = Math.atan2(Math.cos(pos.angle) * 6.25, Math.sin(pos.angle) * 5.48)
+            + (camel === "black" || camel === "white" ? Math.PI : 0);
+          const instant = !roll || reduced.matches;
+          targets.set(camel, { position, from: instant ? position.clone() : model.position.clone(), rotation,
             at: performance.now(), delay: roll ? MOVE_START : 0, carried,
-            landing: carried ? roll!.movement.landing : Number(rawSpace), tile: carried && Boolean(roll?.movement.tile),
-            fromSpace: first ? Number(rawSpace) : Number(Object.entries(previousStacks).find(([, members]) => members.includes(camel))?.[0] ?? rawSpace),
-            toSpace: Number(rawSpace) });
-        }
-        model.rotation.y = rotation;
-        if (first || reduced.matches) model.position.copy(position);
-      });
+            landing: carried ? roll!.movement.landing : space, tile: carried && Boolean(roll?.movement.tile),
+            fromSpace: instant ? space : target?.toSpace ?? space, toSpace: space });
+          model.rotation.y = rotation;
+          if (instant) model.position.copy(position);
+        });
+      }
     }
     if (state.effect && state.effect.revision !== effectRevision) {
       effectRevision = state.effect.revision; actionAt = performance.now(); soundBeat = -1;
@@ -161,22 +168,27 @@ export function createArena(container: HTMLDivElement, initial: ArenaState, onFa
         die.result(state.effect.value ?? 1, state.game?.lastRoll?.die === "grey" ? "#73857b" : state.effect.camel ? CAMEL_COLORS[state.effect.camel] : "#e8bd64");
       }
     }
-    for (const [index, material] of tileMaterials.entries()) material.color.set(state.tileSpaces.includes(index + 1) ? "#8bca99" : index % 2 ? "#cbb994" : "#d7c7a6");
-    const shownTiles = [...(state.game?.tiles ?? [])];
-    const receiptTile = state.effect?.type === "roll" ? state.game?.lastRoll?.movement?.tile : null;
-    if (receiptTile && !shownTiles.some(t => t.space === receiptTile.space)) shownTiles.push(receiptTile);
-    const nextSpectatorSignature = JSON.stringify(shownTiles);
-    if (changed || nextSpectatorSignature !== spectatorSignature) {
-      spectatorSignature = nextSpectatorSignature; disposeObject(spectators); spectators.clear();
+    const shownTiles = [...(next.game?.tiles ?? [])];
+    const receiptTile = roll?.movement.tile;
+    if (receiptTile && !shownTiles.some(tile => tile.space === receiptTile.space)) shownTiles.push(receiptTile);
+    for (const placed of [...spectators.children]) {
+      if (shownTiles.some(tile => tile.space === placed.userData.space && tile.side === placed.userData.side)) continue;
+      spectators.remove(placed);
+      disposeObject(placed);
+      dirty = true;
+    }
     for (const tile of shownTiles) {
+      if (spectators.children.some(placed => placed.userData.space === tile.space && placed.userData.side === tile.side)) continue;
+      dirty = true;
       const pos = track[tile.space - 1]!;
-      const placed = new THREE.Group(); placed.position.set(pos.x, 0, pos.z); placed.userData.space = tile.space; spectators.add(placed);
+      const placed = new THREE.Group(); placed.position.set(pos.x, 0, pos.z);
+      placed.userData = { space: tile.space, side: tile.side }; spectators.add(placed);
       if (!first && state.effect?.type === "tile" && state.effect.space === tile.space) placed.userData.landedAt = performance.now();
       const plaque = roundBox(placed, [1.05, .12, 1.05], clay(tile.side === "cheer" ? "#22785a" : "#c15c3e"), [0, .51, 0], .12); plaque.rotation.y = -pos.angle;
       const symbol = solid(placed, new THREE.PlaneGeometry(.7, .7), numberMaterial(tile.side === "cheer" ? "+1" : "−1", "#fff6d7"), [0, .58, 0]); symbol.rotation.x = -Math.PI / 2;
-    } }
+    }
     first = false;
-    if (!moving) { moving = true; frame = requestAnimationFrame(animate); }
+    if (dirty && !moving) { moving = true; frame = requestAnimationFrame(animate); }
   }
   function resize() {
     if (disposed) return; const width = container.clientWidth, height = container.clientHeight; if (!width || !height) return;

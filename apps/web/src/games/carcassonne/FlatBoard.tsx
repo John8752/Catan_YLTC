@@ -8,12 +8,12 @@ import { cn } from "../../lib/utils.js";
 import { TileArt, MeepleArt, featureAnchor } from "./TileArt.js";
 import { useMapCamera } from "./use-map-camera.js";
 
-export function FlatCarcassonneBoard({game, selected, rotation, meeple, step, busy, valid, inspected, onSelect, onInspect, onMeeple}: {
-  readonly game:CarcassonneView; readonly selected:LegalPlacement|null; readonly rotation:number; readonly meeple:string|null;
+export function FlatCarcassonneBoard({game, snapshotEpoch, selected, rotation, meeple, step, busy, valid, inspected, onSelect, onInspect, onMeeple}: {
+  readonly snapshotEpoch:number;readonly game:CarcassonneView; readonly selected:LegalPlacement|null; readonly rotation:number; readonly meeple:string|null;
   readonly step:"tile"|"meeple"; readonly busy:boolean; readonly valid:boolean; readonly inspected:Region|null;
   readonly onSelect:(p:LegalPlacement)=>void; readonly onInspect:(r:Region|null)=>void; readonly onMeeple:(id:string)=>void;
 }) {
-  const camera=useMapCamera(), initial=useRef(true), initialBoard=useRef(game.board), observed=useRef(game.board.length);
+  const camera=useMapCamera(), initial=useRef(true), initialBoard=useRef(game.board), observed=useRef({ revision: game.revision, epoch: snapshotEpoch });
   const [arrived,setArrived]=useState<string|null>(null);
   // A fresh mount opens the existing map without replaying past moves or scores.
   const boardRef=useRef<HTMLDivElement>(null);
@@ -22,7 +22,17 @@ export function FlatCarcassonneBoard({game, selected, rotation, meeple, step, bu
   const preview=selected&&game.currentTile?{id:`${selected.x},${selected.y}`,type:game.currentTile,x:selected.x,y:selected.y,rotation}:null;
   const own=game.players.find((p)=>p.id===game.you.id)!;
   useEffect(()=>{if(initial.current&&camera.bounds.measured){initial.current=false;if(initialBoard.current.length>1)camera.fit(initialBoard.current);}},[camera.bounds.width,camera.bounds.height,camera.bounds.measured]);
-  useEffect(()=>{if(observed.current===game.board.length)return;observed.current=game.board.length;setArrived(game.board.at(-1)?.id??null);const timer=setTimeout(()=>setArrived(null),500);return()=>clearTimeout(timer);},[game.board.length]);
+  useEffect(() => {
+    const previous = observed.current;
+    observed.current = { revision: game.revision, epoch: snapshotEpoch };
+    if (previous.epoch !== snapshotEpoch || game.revision !== previous.revision + 1) {
+      setArrived(null);
+      return;
+    }
+    setArrived(game.board.at(-1)?.id ?? null);
+    const timer = setTimeout(() => setArrived(null), 500);
+    return () => clearTimeout(timer);
+  }, [game.revision, snapshotEpoch]);
   function tileSelect(p:LegalPlacement) { if (busy) return; onInspect(null); onSelect(p); if (camera.camera.size<60) camera.focus(p.x,p.y); }
   return <div ref={boardRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl bg-[#173d35] shadow-[inset_0_4px_24px_#0b241c80] lg:rounded-3xl" data-carc-map="true">
     <div ref={camera.stage} className="absolute inset-0" role="region" aria-label="可移动的卡卡颂地图">
@@ -36,7 +46,7 @@ export function FlatCarcassonneBoard({game, selected, rotation, meeple, step, bu
           {active&&step==='tile'&&cells.map((cell)=>{
             const match=game.placements.find((p)=>p.x===cell.x&&p.y===cell.y&&p.rotation===rotation)??cell;
             if(preview?.x===cell.x&&preview.y===cell.y)return null;
-            return <g key={`${cell.x},${cell.y}`} role="button" tabIndex={busy?-1:0} aria-disabled={busy} aria-label={`落点 ${cell.x},${cell.y}`} data-carc-candidate="true"
+            return <g key={`${cell.x},${cell.y}`} role="button" tabIndex={busy?-1:0} aria-disabled={busy} aria-label={`落点 ${cell.x},${cell.y}`} data-coach={`cell-${cell.x},${cell.y}`} data-carc-candidate="true"
               transform={`translate(${cell.x*100} ${cell.y*100})`} onClick={()=>tileSelect(match)} onKeyDown={(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tileSelect(match);}}}>
               <rect x="4" y="4" width="92" height="92" rx="8" fill="#d4dba3" fillOpacity=".07" stroke="#c7d793" strokeOpacity=".48" strokeWidth="1.8" strokeDasharray="5 6"/>
               <path d="M42 50H58M50 42V58" stroke="#d5e0ab" strokeWidth="2" strokeLinecap="round"/>

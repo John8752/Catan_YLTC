@@ -10,7 +10,7 @@ import { box,clay,mesh,pawnModel,release,tileModel,UNIT } from "./models.js";
 import { KeyedObjects } from "./keyed-objects.js";
 
 export interface SceneState {
-  game:CarcassonneView;selected:LegalPlacement|null;rotation:number;meeple:string|null;step:"tile"|"meeple";busy:boolean;valid:boolean;inspected:Region|null;
+  snapshotEpoch:number;game:CarcassonneView;selected:LegalPlacement|null;rotation:number;meeple:string|null;step:"tile"|"meeple";busy:boolean;valid:boolean;inspected:Region|null;
 }
 export interface Target {id:string;kind:"candidate"|"meeple"|"cluster";x:number;y:number;label:string;placement?:LegalPlacement;count?:number;}
 export interface SceneFrame {targets:Target[];zoom:number;azimuth:number;view:"perspective"|"top";allTilesVisible:boolean;tileCount:number;settled:boolean;}
@@ -109,6 +109,18 @@ export function createArena(container:HTMLElement,initial:SceneState,callbacks:C
     const previous=state;
     state=next; // Input handlers also need the latest busy flag between draws.
     const {game}=next;
+    const restored = next.snapshotEpoch !== previous.snapshotEpoch || game.revision > previous.game.revision + 1;
+    if (restored) {
+      previousBoard = new Set(game.board.map(tile => tile.id));
+      previousPawns = new Set(game.meeples.map(pawn => `${pawn.tileId}/${pawn.featureId}/${pawn.playerId}`));
+      if (arrivals.size || pawnArrivals.size) {
+        for (const group of arrivals.keys()) group.position.y = 0;
+        for (const [group, arrival] of pawnArrivals) group.position.y = arrival.floor;
+        arrivals.clear();
+        pawnArrivals.clear();
+        invalidate();
+      }
+    }
     if(initialized && previous.game.id===game.id && previous.game.revision===game.revision
       && previous.game.you.id===game.you.id && previous.selected?.x===next.selected?.x
       && previous.selected?.y===next.selected?.y && previous.rotation===next.rotation

@@ -8,7 +8,7 @@ import { ActionFlight } from "./ActionFlight.js";
 import "./typography.css";
 import { useRacePlayback } from "./use-race-feedback.js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Coins, Dices, Flag, Trophy, Users } from "lucide-react";
+import { BookOpen, Dices, Flag, Trophy, Users } from "lucide-react";
 import type { CamelAction } from "@catan/game-core/camel-up";
 import type { AnyRoomView } from "@catan/protocol/platform";
 import { CAMEL_NAMES, type CamelRoomView } from "@catan/protocol/camel-up";
@@ -22,7 +22,7 @@ import { DisbandRoomControl } from "../../components/DisbandRoomControl.js";
 import { useMediaQuery } from "../../hooks/use-media-query.js";
 import { MobileRaceTable } from "./MobileRaceTable.js";
 import { RaceBoard } from "./RaceBoard.js";
-import { RaceActions } from "./RaceActions.js";
+import { DesktopRaceTurn } from "./DesktopRaceTurn.js";
 import { CamelPiece } from "./CamelPiece.js";
 import { sendCamelCommand } from "./api.js";
 import type { RoomUpdates } from "../../room-updates.js";
@@ -48,8 +48,6 @@ export function CamelTable({ updates, snapshotEpoch, room, session, busy, error,
   const [tileMode, setTileMode] = useState<"cheer" | "boo" | null>(null);
   useEffect(() => setTileMode(null), [game?.revision]);
   const me = game?.players.find(p => p.id === session.playerId);
-  const activeId = game?.phase.kind === "racing" ? game.phase.activePlayerId : null;
-  const activeName = game?.players.find(p => p.id === activeId)?.name;
   const canAct = Boolean(game?.legal.roll && connectionState === "live" && !busy);
   function action(next: CamelAction) {
     if (!game || !canAct) return;
@@ -107,9 +105,7 @@ export function CamelTable({ updates, snapshotEpoch, room, session, busy, error,
             <div className="grid gap-2 text-sm"><h3 className="font-semibold">终局卡揭晓</h3>{game.revealedFinishBets?.length ? game.revealedFinishBets.map((bet, i) => <p key={i} className="mb-0 break-words">{game.players.find(p => p.id === bet.playerId)?.name} · {bet.kind === "winner" ? "冠军" : "末名"} · {CAMEL_NAMES[bet.camel]}</p>) : <p>本局没有终局投注。</p>}</div>
             {host ? <Button className="h-12" disabled={busy} onClick={() => void onReturnToLobby()}>再来一局</Button> : <p className="text-sm">等待房主再开一局，或从房间菜单离开。</p>}
           </> : <>
-            <div aria-live="polite"><div className="mb-2 flex items-center justify-between"><h2 className="mb-0 text-xl font-semibold">{game.legal.roll ? "轮到你了" : "等待朋友行动"}</h2><span data-camel-wallet className="flex items-center gap-1 text-base font-semibold tabular-nums"><Coins className="size-4 text-[#987123]" />{me?.coins ?? 0}</span></div><p className="mb-0 break-words text-sm text-[#626d61]">{game.legal.roll ? "摇骰、拿票或押注，选一个行动。" : `${activeName} 正在考虑下一步。`}</p></div>
-            {game.lastRoll && <p role="status" className="mb-0 rounded-lg bg-[#e9eadc] px-3 py-3 text-sm">刚刚摇出 <strong>{CAMEL_NAMES[game.lastRoll.die]} {game.lastRoll.value}</strong> · {CAMEL_NAMES[game.lastRoll.camel]} 到第 {game.lastRoll.to} 格</p>}
-            <RaceActions game={game} busy={busy || connectionState !== "live"} onAction={action} tileMode={tileMode} onTileMode={setTileMode} />
+            <DesktopRaceTurn game={game} busy={busy || connectionState !== "live"} onAction={action} tileMode={tileMode} onTileMode={setTileMode} />
           </>}
           {game && <details open className="border-t border-[#dad8c8] pt-4"><summary className="cursor-pointer text-sm font-semibold">我的票与暗投</summary><div className="mt-3 grid gap-2 text-sm text-[#626d61]">{me?.tickets.map((t, i) => <span key={i}>{CAMEL_NAMES[t.camel]}赛段票 · 第一名 +{t.value}</span>)}{Boolean(me?.pyramidTickets) && <span>摇骰票 ×{me!.pyramidTickets} · 每张 +1</span>}{game.ownFinishBets.map((b, i) => <span key={`bet-${i}`}>暗投{b.kind === "winner" ? "冠军" : "末名"} · {CAMEL_NAMES[b.camel]}</span>)}{!me?.tickets.length && !me?.pyramidTickets && !game.ownFinishBets.length && <span>还没有领取票或投出终局卡。</span>}</div></details>}
           {game?.lastLeg && <details className="border-t border-[#dad8c8] pt-4"><summary className="cursor-pointer text-sm font-semibold">第 {game.lastLeg.leg} 段结算</summary><ul className="mt-3 grid gap-2 text-sm text-[#626d61]">{game.lastLeg.deltas.map(d => <li key={d.playerId} className="flex justify-between gap-3"><span className="truncate">{game.players.find(p => p.id === d.playerId)?.name}</span><span className="shrink-0">{d.delta >= 0 ? "+" : ""}{d.delta} 金币{d.partnerBonus ? `（合伙 +${d.partnerBonus}）` : ""}</span></li>)}</ul></details>}

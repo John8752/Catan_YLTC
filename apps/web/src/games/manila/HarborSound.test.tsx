@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 import { createManila, wares } from "@catan/game-core/manila";
 import { projectManila } from "@catan/protocol/manila";
 import { HarborSound } from "./HarborSound.js";
-const audio = vi.hoisted(() => ({ play: vi.fn(), unlock: vi.fn(async () => true), release: vi.fn() }));
+const audio = vi.hoisted(() => ({ play: vi.fn(), stopTurn: vi.fn(), unlock: vi.fn(async () => true), release: vi.fn() }));
 vi.mock("./harbor-audio.js", () => ({ harborAudio: () => audio }));
 it("plays consecutive live public events only, discards reconnect baselines and persists mute", async () => {
   const game = projectManila(createManila(["a", "b", "c"], [...wares, ...wares, ...wares], "a", "m"), "b");

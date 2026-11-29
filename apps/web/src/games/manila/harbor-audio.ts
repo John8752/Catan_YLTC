@@ -48,6 +48,11 @@ export function harborAudio(makeContext = browserContext) {
     voice: AudioBufferSourceNode | null = null;
   let turn: AudioBufferSourceNode | null = null;
   const cache = new Map<VoyageEvent | "turn", AudioBuffer>();
+  let publicEndsAt = 0;
+  function stopTurn() {
+    if (!turn) return;
+    turn.onended = null; turn.stop(); turn.disconnect(); turn = null;
+  }
   function stop() {
     if (voice) {
       voice.onended = null;
@@ -57,6 +62,7 @@ export function harborAudio(makeContext = browserContext) {
     }
   }
   return {
+    stopTurn,
     async unlock() {
       try {
         const ctx = (context ??= makeContext());
@@ -73,7 +79,7 @@ export function harborAudio(makeContext = browserContext) {
         buffer = synth(context, cues[event]);
         cache.set(event, buffer);
       }
-      if (event === "turn") { turn?.stop(); turn?.disconnect(); }
+      if (event === "turn") stopTurn();
       else stop();
       const source = context.createBufferSource();
       source.buffer = buffer;
@@ -85,11 +91,12 @@ export function harborAudio(makeContext = browserContext) {
         if (voice === source) voice = null;
         if (turn === source) turn = null;
       };
-      source.start(event === "turn" && voice ? context.currentTime + (voice.buffer?.duration ?? 0) : 0);
+      if (event !== "turn") publicEndsAt = context.currentTime + buffer.duration;
+      source.start(event === "turn" && voice ? Math.max(context.currentTime, publicEndsAt) : 0);
     },
     release() {
       stop();
-      turn?.stop(); turn?.disconnect(); turn = null;
+      stopTurn();
       cache.clear();
       const old = context;
       context = null;

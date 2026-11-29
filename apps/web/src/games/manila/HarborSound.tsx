@@ -15,6 +15,9 @@ export function HarborSound({ game, epoch, live }: { game: ManilaView; epoch: nu
   });
   const [ready, setReady] = useState(false);
   const player = useRef<ReturnType<typeof harborAudio> | null>(null);
+  const disconnectedEpoch = useRef<number | null>(null);
+  const previouslyUnlocked = useRef(false);
+  const preference = useRef(enabled); preference.current = enabled;
   const previous = useRef<{ id: string; revision: number; epoch: number; live: boolean } | null>(null);
   const release = useCallback(() => {
     player.current?.release();
@@ -23,7 +26,7 @@ export function HarborSound({ game, epoch, live }: { game: ManilaView; epoch: nu
   const unlock = useCallback(async () => {
     const audio = (player.current ??= harborAudio());
     const ok = await audio.unlock();
-    if (audio === player.current) setReady(ok);
+    if (audio === player.current) { setReady(ok); if (ok) previouslyUnlocked.current = true; }
   }, []);
   useEffect(() => {
     const hidden = () => {
@@ -31,14 +34,14 @@ export function HarborSound({ game, epoch, live }: { game: ManilaView; epoch: nu
         release();
         setReady(false);
         previous.current = null;
-      }
+      } else if (preference.current && previouslyUnlocked.current) void unlock();
     };
     document.addEventListener("visibilitychange", hidden);
     return () => {
       document.removeEventListener("visibilitychange", hidden);
       release();
     };
-  }, [release]);
+  }, [release, unlock]);
   useEffect(() => {
     if (!enabled || ready) return;
     const gesture = (e: Event) => {
@@ -52,6 +55,7 @@ export function HarborSound({ game, epoch, live }: { game: ManilaView; epoch: nu
     };
   }, [enabled, ready, unlock]);
   useEffect(() => {
+    if (!live) disconnectedEpoch.current = epoch;
     const prior = previous.current;
     previous.current = { id: game.id, revision: game.revision, epoch, live };
     if (
@@ -69,7 +73,8 @@ export function HarborSound({ game, epoch, live }: { game: ManilaView; epoch: nu
   }, [game.id, game.revision, game.lastEvent, epoch, enabled, ready, live]);
   const active = enabled && ready;
   const chime = useCallback(() => player.current?.play("turn"), []);
-  useDecisionCue(`${game.id}/${game.you.id}`, game.decisionId, live && active, chime);
+  useEffect(() => () => player.current?.stopTurn(), [game.id, game.you.id, game.decisionId, epoch, live]);
+  useDecisionCue(`${game.id}/${game.you.id}`, game.decisionId, live && disconnectedEpoch.current !== epoch && active, chime);
   function toggle() {
     const next = !active;
     setEnabled(next);

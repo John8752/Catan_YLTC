@@ -20,7 +20,8 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1440, hei
   });
   await page.route("**/api/rooms/LAYOUT/carcassonne/commands", async route => {
     commands++; const body = route.request().postDataJSON();
-    state = executeCarcassonne(state, "p1", body.command); room = roomFor(state);
+    state = executeCarcassonne(state, "p1", body.command);
+    room = { ...roomFor(state), members: room.members, revision: room.revision + 1 };
     encode(room); // The accepted push is lost, but the server has advanced its cursor.
     await route.fulfill({ json: { type: "command_ack", commandId: body.commandId, roomId: room.id, gameId: room.gameId, matchId: room.matchId, roomRevision: room.revision, gameRevision: state.revision } });
   });
@@ -29,6 +30,28 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1440, hei
     await expect(arena).toHaveAttribute("data-tile-count", "1"); expect(reads).toBe(0);
     const counters = page.locator("[data-carc-candidate-builds]");
     const count = await counters.getAttribute("data-carc-candidate-builds");
+    await page.evaluate(async () => {
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-carc-renderer="ready"] canvas')!;
+      const gl = canvas.getContext("webgl2")!;
+      const draw = gl.drawElements.bind(gl);
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      canvas.dataset.auditDraws = "0";
+      gl.drawElements = (...args) => {
+        canvas.dataset.auditDraws = String(Number(canvas.dataset.auditDraws) + 1);
+        draw(...args);
+      };
+    });
+    room = {
+      ...room,
+      revision: room.revision + 1,
+      members: room.members.map(member => member.id === "p2" ? { ...member, name: "改名的朋友" } : member),
+    };
+    socket.send(JSON.stringify(encode(room)));
+    await page.getByRole("button", { name: "房间菜单", exact: true }).click();
+    await expect(page.getByRole("dialog").getByText("改名的朋友", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(arena.locator("canvas")).toHaveAttribute("data-audit-draws", "0");
     await page.getByRole("button", { name: "旋转地图视角", exact: true }).click();
     await expect(arena).toHaveAttribute("data-camera-settled", "true");
     expect(await counters.getAttribute("data-carc-candidate-builds")).toBe(count);
@@ -39,7 +62,8 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1440, hei
     const own = room.game!; if (own.phase.kind !== "turn") throw Error();
     const { projectCarcassonne } = await import("../../../packages/protocol/src/carcassonne/index.js");
     const p = projectCarcassonne(state, own.phase.playerId).placements[0]!;
-    state = executeCarcassonne(state, own.phase.playerId, { type: "place", matchId: state.id, turn: own.phase.turn, x: p.x, y: p.y, rotation: p.rotation, meeple: null }); room = roomFor(state);
+    state = executeCarcassonne(state, own.phase.playerId, { type: "place", matchId: state.id, turn: own.phase.turn, x: p.x, y: p.y, rotation: p.rotation, meeple: null });
+    room = { ...roomFor(state), members: room.members, revision: room.revision + 1 };
     socket.send(JSON.stringify(encode(room))); // Decoder missed the previous WS base, so reconnect.
     await expect.poll(() => connections).toBe(2);
     await expect(arena).toHaveAttribute("data-tile-count", "3");

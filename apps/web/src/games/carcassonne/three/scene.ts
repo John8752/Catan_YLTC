@@ -69,7 +69,10 @@ export function createArena(container:HTMLElement,initial:SceneState,callbacks:C
   let previousPawns=new Set(initial.game.meeples.map(m=>`${m.tileId}/${m.featureId}/${m.playerId}`)),previousPreviewPawn="",screenTargets:Target[]=[],lastFrame:SceneFrame|null=null;
   let flight:{start:number;from:T.Vector3;to:T.Vector3;targetFrom:T.Vector3;targetTo:T.Vector3;zoomFrom:number;zoomTo:number}|null=null;
   let gesture:{x:number;y:number;moved:boolean}|null=null,activePointers=new Set<number>();
-  function invalidate(){dirty=true;}
+  function invalidate(){
+    dirty=true;
+    if(!disposed && !raf) raf=requestAnimationFrame(frame);
+  }
   function repositionLight(){light.position.set(controls.target.x-8,18,controls.target.z+10);light.target.position.copy(controls.target);light.target.updateMatrixWorld();}
   controls.addEventListener("change",()=>{repositionLight();invalidate();});
   function setPose(x:number,z:number,zoom:number){const delta=new T.Vector3(x,0,z).sub(controls.target);camera.position.add(delta);controls.target.add(delta);camera.zoom=T.MathUtils.clamp(zoom,.045,4.5);camera.updateProjectionMatrix();controls.update();invalidate();}
@@ -101,8 +104,17 @@ export function createArena(container:HTMLElement,initial:SceneState,callbacks:C
     camera.zoom=T.MathUtils.clamp(Math.min((width-56)/spanX,(height-138)/spanY),.045,board.length===1?1:4.5);camera.updateProjectionMatrix();controls.update();invalidate();
   }
   function focus(x:number,y:number){const target=new T.Vector3(x*UNIT,0,y*UNIT),position=camera.position.clone().add(target.clone().sub(controls.target));flyTo(position,target,Math.min(2.2,Math.max(1,height/270)));}
+  let initialized=false;
   function update(next:SceneState){
-    state=next;const {game}=next;
+    const previous=state;
+    state=next; // Input handlers also need the latest busy flag between draws.
+    const {game}=next;
+    if(initialized && previous.game.id===game.id && previous.game.revision===game.revision
+      && previous.game.you.id===game.you.id && previous.selected?.x===next.selected?.x
+      && previous.selected?.y===next.selected?.y && previous.rotation===next.rotation
+      && previous.step===next.step && previous.meeple===next.meeple
+      && previous.valid===next.valid && previous.inspected?.id===next.inspected?.id) return;
+    initialized=true;
     const refs=next.inspected?[...next.inspected.refs,...game.regions.filter(r=>next.inspected!.completedCityIds.includes(r.id)).flatMap(r=>r.refs)]:[];
     const currentIds=new Set(game.board.map(t=>t.id));
     for(const [id,entry]of tiles)if(!currentIds.has(id)){release(entry.group);tiles.delete(id);}
@@ -163,7 +175,8 @@ export function createArena(container:HTMLElement,initial:SceneState,callbacks:C
     if(first&&width>1){first=false;if(game.board.length>1)fit();}invalidate();
   }
   function frame(){
-    if(disposed)return;raf=requestAnimationFrame(frame);
+    raf=0;
+    if(disposed)return;
     let moving=false;const now=performance.now();
     if(flight){const t=Math.min(1,(now-flight.start)/320),ease=reduced.matches?1:1-Math.pow(1-t,4);camera.position.lerpVectors(flight.from,flight.to,ease);controls.target.lerpVectors(flight.targetFrom,flight.targetTo,ease);camera.zoom=T.MathUtils.lerp(flight.zoomFrom,flight.zoomTo,ease);camera.updateProjectionMatrix();controls.update();moving=true;if(t===1||reduced.matches)flight=null;}
     for(const[g,start]of arrivals){const t=Math.min(1,(now-start)/380);g.position.y=reduced.matches?0:.85*Math.pow(1-t,3);if(t===1)arrivals.delete(g);moving=true;}
@@ -174,7 +187,7 @@ export function createArena(container:HTMLElement,initial:SceneState,callbacks:C
     screenTargets=projectedTargets();
     const visible=state.game.board.every(t=>[-1,1].every(dx=>[-1,1].every(dz=>{const p=projection(new T.Vector3(t.x*UNIT+dx,.2,t.y*UNIT+dz));return p.x>=8&&p.x<=width-8&&p.y>=25&&p.y<=height-64;})));
     lastFrame={targets:screenTargets,zoom:camera.zoom,azimuth:controls.getAzimuthalAngle(),view,allTilesVisible:visible,tileCount:tiles.size,settled:!moving};callbacks.frame(lastFrame);
-    if(moving)dirty=true;
+    if(moving)invalidate();
   }
   function resize(){const r=container.getBoundingClientRect();width=Math.max(1,r.width);height=Math.max(1,r.height);camera.left=-5*width/height;camera.right=5*width/height;camera.top=5;camera.bottom=-5;camera.updateProjectionMatrix();renderer.setSize(width,height,false);if(first){first=false;if(state.game.board.length>1)fit();}invalidate();}
   function down(e:PointerEvent){activePointers.add(e.pointerId);if(activePointers.size>1&&gesture)gesture.moved=true;else gesture={x:e.clientX,y:e.clientY,moved:false};}
@@ -195,7 +208,7 @@ export function createArena(container:HTMLElement,initial:SceneState,callbacks:C
   function key(e:KeyboardEvent){const step=1/camera.zoom;let dx=0,dz=0;if(e.key==="ArrowLeft")dx=-step;else if(e.key==="ArrowRight")dx=step;else if(e.key==="ArrowUp")dz=-step;else if(e.key==="ArrowDown")dz=step;else if(e.key==="+"||e.key==="="){e.preventDefault();setPose(controls.target.x,controls.target.z,camera.zoom*1.2);return;}else if(e.key==="-"){e.preventDefault();setPose(controls.target.x,controls.target.z,camera.zoom/1.2);return;}else return;e.preventDefault();setPose(controls.target.x+dx,controls.target.z+dz,camera.zoom);}
   function lost(e:Event){e.preventDefault();callbacks.failure();}
   stage.addEventListener("pointerdown",down);stage.addEventListener("pointermove",move);stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",cancel);canvas.addEventListener("keydown",key);canvas.addEventListener("webglcontextlost",lost);
-  const observer=new ResizeObserver(resize);observer.observe(container);resize();update(initial);frame();
+  const observer=new ResizeObserver(resize);observer.observe(container);resize();update(initial);
   return{update,fit:()=>{flight=null;fit();if(lastFrame)callbacks.frame({...lastFrame,settled:false});},focus,zoom:factor=>flyTo(camera.position.clone(),controls.target.clone(),T.MathUtils.clamp(camera.zoom*factor,.045,4.5)),top:()=>{
     view=view==="top"?"perspective":"top";const offset=(view==="top"?new T.Vector3(0,20,.01):new T.Vector3(7,13,12)).normalize().multiplyScalar(400);flyTo(controls.target.clone().add(offset),controls.target.clone());
   },rotate:()=>{const offset=camera.position.clone().sub(controls.target);offset.applyAxisAngle(new T.Vector3(0,1,0),Math.PI/4);flyTo(controls.target.clone().add(offset),controls.target.clone());},dispose:()=>{

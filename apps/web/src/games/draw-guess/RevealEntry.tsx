@@ -20,7 +20,7 @@ export function RevealEntry({ page, name, own, playerIndex, live, onReact }: { r
       <div className="grid min-w-0 flex-1 gap-2">
         <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", own && "justify-end")}><strong className="break-all text-sm text-slate-800">{name}{own ? "（我）" : ""}</strong><span className="text-xs text-slate-500">第 {page.step + 1} 棒{page.timedOut ? " · 超时收稿" : ""}</span></div>
         <div className={cn("grid gap-3 rounded-2xl border p-3 sm:p-4", own ? "rounded-tr-sm border-teal-200 bg-teal-50/80" : "rounded-tl-sm border-stone-200 bg-white")} aria-label={`第 ${page.step + 1} 棒发言`}>
-          <p className="break-words text-base font-medium leading-relaxed text-slate-900">{page.perspective}</p>
+          <p data-coach={`reveal-${page.step}`} className="break-words text-base font-medium leading-relaxed text-slate-900">{page.perspective}</p>
           {(content.kind === "opening" || content.kind === "drawing") && <DrawingPreview strokes={content.strokes} background={content.background} label={`${name}的画作`} />}
         </div>
         {content.kind !== "missing" && <div className={cn("flex flex-wrap gap-2", own && "justify-end")} role="group" aria-label={`第 ${page.step + 1} 页表态`}>

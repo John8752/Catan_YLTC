@@ -19,6 +19,12 @@ function followEntry(target: HTMLElement | null, immediate: boolean) {
 export function Gallery({ room, session, onRoom, isHost, busy, onReplay }: { readonly room: DrawGuessRoomView; readonly session: PlayerSession; readonly onRoom: (room: AnyRoomView) => void; readonly isHost: boolean; readonly busy: boolean; readonly onReplay: () => void }) {
   const game = room.game!;
   const reactions = useReactions(session, game.id, onRoom);
+  return <GallerySurface game={game} reactions={reactions} busy={busy} isHost={isHost} onReplay={onReplay}/>;
+}
+
+export function GallerySurface({ game, reactions, busy, isHost, onReplay }: {
+  game: NonNullable<DrawGuessRoomView["game"]>; reactions: ReturnType<typeof useReactions>; busy: boolean; isHost: boolean; onReplay: () => void;
+}) {
   const revealCursor = game.phase.kind === "reveal" ? game.phase.cursor : null;
   const finished = game.phase.kind === "finished";
   const [selectedOwner, setSelectedOwner] = useState<string | null>(null);

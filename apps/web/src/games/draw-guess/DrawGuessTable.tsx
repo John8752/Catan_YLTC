@@ -1,3 +1,5 @@
+import { TableSoundControl } from "../../components/ui/table-sound-control.js";
+import { useTableAudio } from "../../hooks/use-table-audio.js";
 import { DRAW_GUESS_PLAYER_LIMITS } from "@catan/game-core/draw-guess";
 import { useLayoutEffect, type ReactNode } from "react";
 import type { AnyRoomView } from "@catan/protocol/platform";
@@ -14,14 +16,17 @@ import { cn } from "../../lib/utils.js";
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../../components/ui/dialog.js";
 
 interface Props {
+  readonly snapshotEpoch: number;
   readonly room: DrawGuessRoomView; readonly session: PlayerSession; readonly busy: boolean; readonly error: string | null;
   readonly connectionState: "connecting" | "live" | "offline"; readonly accountControl: ReactNode;
   readonly setRoom: (room: AnyRoomView) => void; readonly runBusy: (action: () => Promise<void>) => Promise<void>;
   readonly handleStart: () => Promise<void>; readonly handleLeave: () => Promise<void>; readonly handleDisband: () => Promise<void>; readonly onReturnToLobby: () => Promise<void>;
 }
-export function DrawGuessTable({ room, session, busy, error, connectionState, accountControl, setRoom, runBusy, handleStart, handleLeave, handleDisband, onReturnToLobby }: Props) {
+export function DrawGuessTable({ room, snapshotEpoch, session, busy, error, connectionState, accountControl, setRoom, runBusy, handleStart, handleLeave, handleDisband, onReturnToLobby }: Props) {
   const isHost = room.hostPlayerId === session.playerId, game = room.game;
   const working = game?.phase.kind === "work";
+  const decision = working && game.task && !game.task.submitted ? game.task.id : null;
+  const sound = useTableAudio("yltc-draw-guess-sound", game ? `${game.id}/${session.playerId}` : null, decision, snapshotEpoch, connectionState === "live");
   const drawing = working && game.task?.kind !== "text";
   const guessing = working && game.task?.kind === "text" && !game.task.submitted;
   const guessViewport = useGuessViewport(guessing);
@@ -38,7 +43,7 @@ export function DrawGuessTable({ room, session, busy, error, connectionState, ac
       {game ? <header className={cn("flex shrink-0 items-center justify-between gap-2", guessViewport.compact && "hidden")}>
         <div><h1 className="font-display text-lg font-semibold">传画猜词{working && <span className="ml-2 font-sans text-caption font-normal text-slate-600">第 {game.phase.step + 1} / {game.totalSteps} 轮</span>}</h1>{connectionState !== "live" && <p role="status" className="text-xs text-amber-800">{connectionState === "connecting" ? "正在重连…" : "离线 · 草稿仍可编辑"}</p>}</div>
         <Dialog><DialogTrigger asChild><Button variant="ghost" className="min-h-11 px-2 text-xs">{working ? `${game.progress.filter((p) => p.submitted).length}/${room.members.length} 已交稿 · 房间` : "房间信息"}</Button></DialogTrigger>
-          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto"><DialogHeader><DialogTitle>房间信息</DialogTitle><DialogDescription>房间码 {room.id} · {connectionState === "live" ? "已连接" : "连接恢复中"}</DialogDescription></DialogHeader>{players}{controls}</DialogContent>
+          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto"><DialogHeader><DialogTitle>房间信息</DialogTitle><DialogDescription>房间码 {room.id} · {connectionState === "live" ? "已连接" : "连接恢复中"}</DialogDescription></DialogHeader><TableSoundControl {...sound}/>{players}{controls}</DialogContent>
         </Dialog>
       </header> : <>
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">

@@ -94,6 +94,15 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1280, hei
       }
       await button("选择颜色").click(); await button("红色画笔").click();
       await button("画笔").click(); await button("16 像素").click();
+      const draws = await canvas.evaluateHandle(node => {
+        const ctx = (node as HTMLCanvasElement).getContext("2d")!;
+        const counts = { backgrounds: 0, clears: 0, segments: 0 };
+        const fill = ctx.fillRect.bind(ctx), clear = ctx.clearRect.bind(ctx), line = ctx.lineTo.bind(ctx);
+        ctx.fillRect = (x, y, w, h) => { if (w >= 800 && h >= 600) counts.backgrounds++; fill(x, y, w, h); };
+        ctx.clearRect = (...args) => { counts.clears++; clear(...args); };
+        ctx.lineTo = (...args) => { counts.segments++; line(...args); };
+        return counts;
+      });
       const submitBounds = await button("完成并提交").boundingBox();
       await stroke(page, device.name !== "desktop", [200, 300], [600, 300]);
       expect(await button("完成并提交").boundingBox()).toEqual(submitBounds);
@@ -101,6 +110,12 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1280, hei
       await button("橡皮擦").click(); await button("32 像素").click();
       await stroke(page, device.name !== "desktop", [400, 200], [400, 400]);
       expect(await pixel(canvas)).toEqual([255, 255, 255, 255]); expect(await pixel(canvas, 300, 300)).toEqual(red);
+      const counts = await draws.jsonValue();
+      expect(counts.backgrounds).toBe(0);
+      expect(counts.clears).toBe(0);
+      expect(counts.segments).toBeGreaterThan(0);
+      expect(counts.segments).toBeLessThanOrEqual(24); // two strokes, twelve moves each
+      await draws.dispose();
       await button("画布背景").click(); await button("奶黄色背景").click();
       expect(await pixel(canvas)).toEqual([255, 243, 191, 255]);
       await button("撤销").click(); expect(await pixel(canvas)).toEqual([255, 255, 255, 255]);

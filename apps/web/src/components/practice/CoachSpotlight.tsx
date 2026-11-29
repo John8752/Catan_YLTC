@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Button } from "../../components/ui/button.js";
+import { Button } from "../ui/button.js";
 
 export type Lesson = { target: string; title: string; text: string; next?: string };
 type Props = {
@@ -16,42 +16,76 @@ export function CoachSpotlight({ scene, lesson, retry, next, leave }: Props) {
   const [height, setHeight] = useState(145);
   useLayoutEffect(() => {
     const root = scene.current;
-    const target = root?.querySelector<HTMLElement>(`[data-coach="${lesson.target}"]`);
-    if (!root || !target) return;
-    // Inert siblings cannot be reached by touch, keyboard, or assistive technology.
+    if (!root) return;
+    let target: HTMLElement | SVGElement | null = null;
     const locked: HTMLElement[] = [];
-    const lock = (el: HTMLElement) => {
+    function lock(el: HTMLElement) {
       if (!el.inert) {
         el.inert = true;
         locked.push(el);
       }
-    };
-    if (lesson.next) lock(root);
-    else {
-      for (let node: HTMLElement = target; node !== root && node.parentElement; node = node.parentElement) {
-        for (const sibling of node.parentElement.children)
-          if (sibling !== node && sibling instanceof HTMLElement) lock(sibling);
-      }
-      target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-      target.focus({ preventScroll: true });
+    }
+    function unlock() {
+      for (const el of locked.splice(0)) el.inert = false;
     }
     const measure = () => {
-      setBox(target.getBoundingClientRect());
+      setBox(target?.getBoundingClientRect() ?? null);
       if (card.current) setHeight(card.current.offsetHeight);
     };
     const observer = new ResizeObserver(measure);
-    // The harbor, feedback strip or browser chrome may move a fixed-size control.
-    let node: HTMLElement | null = target;
-    while (node && node !== root) {
-      observer.observe(node);
-      node = node.parentElement;
-    }
-    if (card.current) observer.observe(card.current);
-    measure();
+    const position = new MutationObserver(measure);
+    const bind = () => {
+      const found = root.querySelector<HTMLElement | SVGElement>(`[data-coach="${lesson.target}"]`);
+      if (found === target && (found || root.inert)) return;
+      unlock();
+      observer.disconnect();
+      position.disconnect();
+      target = found;
+      if (!target || lesson.next) {
+        if (target) {
+          const rect = target.getBoundingClientRect();
+          if (rect.bottom < 0 || rect.top >= innerHeight || (rect.height < innerHeight && rect.bottom > innerHeight))
+            target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        }
+        lock(root);
+      }
+      else {
+        for (let node: Element = target; node !== root && node.parentElement; node = node.parentElement) {
+          for (const sibling of node.parentElement.children)
+            if (sibling !== node && sibling instanceof HTMLElement) lock(sibling);
+        }
+        target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+        target.focus({ preventScroll: true });
+      }
+      for (let node: Element | null = target; node && node !== root; node = node.parentElement)
+        observer.observe(node);
+      if (target) position.observe(target, { attributes: true, attributeFilter: ["style", "transform"] });
+      if (card.current) observer.observe(card.current);
+      measure();
+    };
+    // Board targets can mount after a lazy renderer or be replaced by the SVG fallback.
+    const tree = new MutationObserver(bind);
+    tree.observe(root, { childList: true, subtree: true });
+    bind();
+    const guard = (event: Event) => {
+      if (!lesson.next && event.target instanceof Node && target?.contains(event.target)) return;
+      // OrbitControls captures a touch on the stage. The fingertip still has
+      // to land on the highlighted control before the board can select it.
+      if (!lesson.next && event.type === "pointerup" && event instanceof PointerEvent
+        && target?.contains(document.elementFromPoint(event.clientX, event.clientY))) return;
+      if (event instanceof KeyboardEvent && (event.key === "Tab" || event.key === "Escape")) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const inputs = ["pointerdown", "pointerup", "click", "keydown", "wheel"];
+    for (const input of inputs) root.addEventListener(input, guard, { capture: true, passive: false });
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     return () => {
-      for (const el of locked) el.inert = false;
+      unlock();
+      tree.disconnect();
+      position.disconnect();
+      for (const input of inputs) root.removeEventListener(input, guard, true);
       observer.disconnect();
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);

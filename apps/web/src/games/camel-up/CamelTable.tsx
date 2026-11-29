@@ -1,7 +1,7 @@
 import { useSettlementDialog } from "./use-settlement-dialog.js";
 import { ReceiptText } from "lucide-react";
 import { SettlementDialog } from "./SettlementDialog.js";
-import { SoundControl } from "./SoundControl.js";
+import { TableSoundControl } from "../../components/ui/table-sound-control.js";
 import { useRaceAudio } from "./use-race-audio.js";
 import { CAMEL_UP_PLAYER_LIMITS } from "@catan/game-core/camel-up";
 import { ActionFlight } from "./ActionFlight.js";
@@ -14,7 +14,7 @@ import type { AnyRoomView } from "@catan/protocol/platform";
 import { CAMEL_NAMES, type CamelRoomView } from "@catan/protocol/camel-up";
 import type { PlayerSession } from "../../room-session.js";
 import { getRoom } from "../../api.js";
-import { randomId } from "../../lib/random-id.js";
+import { useCommandId } from "../../hooks/use-command-id.js";
 import { cn } from "../../lib/utils.js";
 import { Button } from "../../components/ui/button.js";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../../components/ui/dialog.js";
@@ -35,6 +35,7 @@ interface Props {
   handleStart: () => Promise<void>; handleLeave: () => Promise<void>; handleDisband: () => Promise<void>; onReturnToLobby: () => Promise<void>;
 }
 export function CamelTable({ updates, snapshotEpoch, room, session, busy, error, connectionState, accountControl, setRoom, runBusy, handleStart, handleLeave, handleDisband, onReturnToLobby }: Props) {
+  const idFor = useCommandId(session.playerId);
   const mobile = useMediaQuery("(max-width: 1023px)");
   const game = room.game, host = room.hostPlayerId === session.playerId, finished = game?.phase.kind === "finished";
   const actionOrigin = useRef<DOMRect | null>(null);
@@ -42,8 +43,8 @@ export function CamelTable({ updates, snapshotEpoch, room, session, busy, error,
   const settlement=useSettlementDialog(completedGame,baseline);
   const settlementDialog=game?<SettlementDialog game={game} selection={settlement.key} onClose={settlement.close} onSelect={settlement.open}/>:null;
   const settlementControl=game?.lastLeg?<Button variant="ghost" className="size-11 shrink-0" aria-label="结算记录" title="查看结算记录" onClick={()=>settlement.open(game.finalResult?"final":`leg:${game.lastLeg!.leg}`)}><ReceiptText className="size-5"/></Button>:null;
-  const sound = useRaceAudio(game, snapshotEpoch);
-  const soundControl = <SoundControl {...sound} />;
+  const sound = useRaceAudio(game, snapshotEpoch, connectionState === "live");
+  const soundControl = <TableSoundControl {...sound} className="text-[#f6ebce] hover:bg-white/10 hover:text-white" />;
   const [tileMode, setTileMode] = useState<"cheer" | "boo" | null>(null);
   useEffect(() => setTileMode(null), [game?.revision]);
   const me = game?.players.find(p => p.id === session.playerId);
@@ -55,7 +56,7 @@ export function CamelTable({ updates, snapshotEpoch, room, session, busy, error,
     actionOrigin.current = document.activeElement?.getBoundingClientRect() ?? null;
     const command = { ...next, matchId: game.id, expectedRevision: game.revision };
     void runBusy(async () => {
-      try { const commandId = randomId(); await confirmRoomCommand(updates, session, await sendCamelCommand(session, commandId, command), { gameId: "camel-up", matchId: game.id, commandId, connected: connectionState === "live" }); }
+      try { const commandId = idFor(command); await confirmRoomCommand(updates, session, await sendCamelCommand(session, commandId, command), { gameId: "camel-up", matchId: game.id, commandId, connected: connectionState === "live" }); }
       catch (error) { setRoom(await getRoom(session)); throw error; }
     });
   }

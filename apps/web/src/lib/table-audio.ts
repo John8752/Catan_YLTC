@@ -1,5 +1,5 @@
 /** Locally synthesized cues: no remote files and no gameplay decisions. */
-export function createRaceAudio(makeContext: () => AudioContext | null = browserContext, visible = () => document.visibilityState === "visible") {
+export function createTableAudio(makeContext: () => AudioContext | null = browserContext, visible = () => document.visibilityState === "visible") {
   let context: AudioContext | null = null, master: GainNode | null = null, enabled = true, disposed = false;
   async function unlock() {
     if (disposed) return false;

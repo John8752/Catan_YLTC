@@ -3,7 +3,7 @@ import { PLAYER_COLORS } from "@catan/game-core/primitives";
 import { projectManila, type ManilaAction } from "@catan/protocol/manila";
 import { TableSurface } from "./TableSurface.js";
 import { firstVoyage, learner, practiceMove } from "./practice-voyage.js";
-import { CoachSpotlight, type Lesson } from "./CoachSpotlight.js";
+import { CoachSpotlight, type Lesson } from "../../components/practice/CoachSpotlight.js";
 
 export function PracticeVoyage({ leave }: { leave: () => void }) {
   const [state, setState] = useState(firstVoyage);

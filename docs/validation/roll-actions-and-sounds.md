@@ -29,3 +29,7 @@ Controls remain inside the viewport with no document overflow. Bank/map disclosu
 Remaining visual limitations: the six-player 393×659 view has roughly 7 CSS-pixel port text with the action panel open. The existing 1.08 resting board scale allows bounded port-edge clipping; the 393×852 six-player screenshot also shows a lower-right port partly covered by zoom controls. Automated containment/ratio checks do not establish comfortable readability or rule out overlay occlusion. Users can manually collapse the actions and pan/zoom the map.
 
 These runs use desktop Chromium emulation, not iOS Safari. Physical-device sound quality, autoplay recovery after backgrounding, silent-switch behavior, browser chrome and notch/home-indicator insets were not verified. No viewport/safe-area implementation was changed in this task.
+
+## 2026-11-29 带练与局部更新
+
+初始放村与接路、掷骰与行动分别提醒。弃牌、移动强盗、剩余免费道路及待回应的交易也有本座位的决定标识。银行麦数量变化的组件测试记录到 0 次地形、港口及道路网格的受测遍历，原地块节点继续复用。四人及六人掷骰截图在 Chromium 的 iPhone 16 与 Pro Max 竖屏浏览器区域复核；手机沿用可缩放地图，默认缩放下边缘港口可能局部裁切。命令丢推送回读与缺地图重连另由 `room-transport.spec.ts` 验证。 [六款游戏带练与验证范围](../design/table-practice.md)

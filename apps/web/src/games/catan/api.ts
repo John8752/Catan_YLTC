@@ -55,10 +55,13 @@ export async function submitGameCommand(
   if ("room" in reply) {
     if (reply.room.id !== session.roomId || reply.room.game?.you.id !== session.playerId
       || (matchId !== undefined && reply.room.game.id !== matchId)) throw new Error("操作确认的对局或座位不匹配");
-  } else if (reply.roomId !== session.roomId || (matchId !== undefined && reply.matchId !== matchId)
-    || !Number.isSafeInteger(reply.roomRevision) || !Number.isSafeInteger(reply.gameRevision) || reply.gameRevision < expectedRevision) {
+  } else if (reply.roomId !== session.roomId || (matchId !== undefined && reply.matchId !== undefined && reply.matchId !== matchId)
+    || !Number.isSafeInteger(reply.roomRevision) || reply.roomRevision < 0 || !Number.isSafeInteger(reply.gameRevision) || reply.gameRevision < expectedRevision) {
     throw new Error("操作确认的对局或版本不匹配");
   }
+  // Older ACKs echo the unique command ID but omit the match. Carry the request's
+  // match through the push wait and any recovery read so a new table cannot satisfy it.
+  if (!("room" in reply) && reply.matchId === undefined && matchId !== undefined) return { ...reply, matchId };
   return reply;
 }
 

@@ -72,3 +72,9 @@ it("rejects a receipt for a different submission, match or revision", async () =
     await expect(submitGameCommand(session, 7, { type: "EndTurn" }, "m", "retry")).rejects.toThrow("操作确认");
   }
 });
+
+it("scopes a legacy ACK with no match field to its original command", async () => {
+  const ack = { commandId: "retry", roomId: session.roomId, roomRevision: 9, gameRevision: 8 };
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(ack))));
+  await expect(submitGameCommand(session, 7, { type: "EndTurn" }, "old-table", "retry")).resolves.toEqual({ ...ack, matchId: "old-table" });
+});

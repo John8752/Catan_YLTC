@@ -89,7 +89,7 @@ export function ResourceCard({
         aria-pressed={pressed}
         aria-label={ariaLabel}
         title={variant === "bank" ? ariaLabel ?? presentation.label : undefined}
-        data-resource-target={targetId}
+        data-coach={targetId} data-resource-target={targetId}
         data-resource-card={resource}
         onClick={onClick}
       >
@@ -99,7 +99,7 @@ export function ResourceCard({
   }
 
   return (
-    <div className={cardClassName} aria-label={ariaLabel} title={variant === "bank" ? ariaLabel ?? presentation.label : undefined} data-resource-target={targetId} data-resource-card={resource}>
+    <div className={cardClassName} aria-label={ariaLabel} title={variant === "bank" ? ariaLabel ?? presentation.label : undefined} data-coach={targetId} data-resource-target={targetId} data-resource-card={resource}>
       {content}
     </div>
   );

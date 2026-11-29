@@ -151,3 +151,17 @@ function constructionView(): GameView {
     },
   };
 }
+
+it("reuses terrain, ports and edge geometry while a room update refreshes the bank", () => {
+  const game = constructionView(), view = render(<Board game={game}/>);
+  const geometry = [vi.spyOn(game.map.hexes, "flatMap"), vi.spyOn(game.map.hexes, "map"),
+    vi.spyOn(game.map.ports, "map"), vi.spyOn(game.map.edges, "map")];
+  try {
+    const original = view.container.querySelector("[data-hex-id]");
+    view.rerender(<Board game={{ ...game, revision: game.revision + 1, map: { ...game.map },
+      bankResources: { ...game.bankResources!, grain: 9 } }}/>);
+    expect(view.container.querySelector('[aria-label="银行剩余麦 9 张"]')).toBeTruthy();
+    expect(view.container.querySelector("[data-hex-id]")).toBe(original);
+    for (const scan of geometry) expect(scan).not.toHaveBeenCalled();
+  } finally { for (const scan of geometry) scan.mockRestore(); view.unmount(); }
+});

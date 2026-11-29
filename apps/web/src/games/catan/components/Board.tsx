@@ -1,6 +1,6 @@
 import type { ActionAttentionEffectView, GameCommand, GameView, VictoryWarningEffectView } from "@catan/protocol/catan";
-import type { KeyboardEvent, ReactNode } from "react";
-import { useEffect, useState } from "react";
+import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../../components/ui/button.js";
 import {
@@ -29,6 +29,7 @@ import { SettlementShape } from "./PlayerSettlementIcon.js";
 import { ActionAttentionBanner } from "../../../effects/ActionAttentionBanner.js";
 
 export interface BoardProps {
+  readonly placementCoach?: (confirmation: RefObject<HTMLDivElement | null> | null) => ReactNode;
   readonly toolsInMenu?: boolean;
   readonly game: GameView;
   readonly compact?: boolean;
@@ -61,6 +62,7 @@ const SETTLEMENT_TERRAIN_LABELS: Readonly<Record<GameView["map"]["hexes"][number
 
 export function Board({
   game,
+  placementCoach,
   compact = false,
   toolsInMenu = false,
   infoHost = null,
@@ -75,7 +77,10 @@ export function Board({
   intentFocusVertexId = null,
   onRobberHexSelect,
 }: BoardProps) {
-  const robberHex = game.map.hexes.find((hex) => hex.id === game.map.robberHexId);
+  const confirmation = useRef<HTMLDivElement>(null);
+  const { hexes, edges, vertices, ports, robberHexId } = game.map;
+  const bounds = useMemo(() => boardViewBox({ hexes, vertices, ports }), [hexes, vertices, ports]);
+  const robberHex = useMemo(() => hexes.find(hex => hex.id === robberHexId), [hexes, robberHexId]);
   const viewport = useBoardViewport(DEFAULT_BOARD_SCALE);
   const [pendingPlacementCommand, setPendingPlacementCommand] = useState<ConfirmablePlacementCommand | null>(null);
   const pendingSettlementAdjacency = initialSettlementAdjacencyText(game, pendingPlacementCommand);
@@ -109,7 +114,7 @@ export function Board({
         <div className="board-transform" style={viewport.transformStyle}>
           <svg
             className="board-svg"
-            viewBox={boardViewBox(game.map)}
+            viewBox={bounds}
             role="img"
             aria-label={game.map.hexes.length === 19
               ? "由十九块六边形地形组成的游戏棋盘"
@@ -168,37 +173,7 @@ export function Board({
               );
             })}
           </g>
-          <g className="board-edges" aria-label="道路位置">
-            {game.map.edges.map((edge) => {
-              const [firstId, secondId] = edge.vertexIds;
-              const first = game.map.vertices.find((vertex) => vertex.id === firstId);
-              const second = game.map.vertices.find((vertex) => vertex.id === secondId);
-
-              if (first === undefined || second === undefined) return null;
-
-              return (
-                <line
-                  key={edge.id}
-                  data-edge-id={edge.id}
-                  x1={first.x * BOARD_HEX_SIZE}
-                  y1={first.y * BOARD_HEX_SIZE}
-                  x2={second.x * BOARD_HEX_SIZE}
-                  y2={second.y * BOARD_HEX_SIZE}
-                />
-              );
-            })}
-          </g>
-          <g className="board-vertices" aria-label="建筑位置">
-            {game.map.vertices.map((vertex) => (
-              <circle
-                key={vertex.id}
-                data-vertex-id={vertex.id}
-                cx={vertex.x * BOARD_HEX_SIZE}
-                cy={vertex.y * BOARD_HEX_SIZE}
-                r="4.5"
-              />
-            ))}
-          </g>
+          <BoardGrid edges={edges} vertices={vertices}/>
           <IntentFocusMarker game={game} vertexId={intentFocusVertexId} />
           <ConstructionTargets
             game={game}
@@ -284,7 +259,11 @@ export function Board({
         <p className="board-instruction flex-1" aria-live="polite">{boardInstruction(game, buildMode)}</p>
       </div>}
       <Dialog open={pendingPlacementCommand !== null} onOpenChange={(open) => !open && setPendingPlacementCommand(null)}>
-        <DialogContent className="border-2 border-[#d0a853] bg-[#fff0cd] text-[#263f3b] shadow-[0_20px_60px_rgba(4,24,25,.58)] sm:max-w-sm" showCloseButton={false}>
+        <DialogContent className={placementCoach ? "inset-0 flex h-dvh max-w-none translate-none items-center justify-center border-0 bg-transparent p-4 sm:max-w-none data-[state=open]:animate-none" : "border-2 border-[#d0a853] bg-[#fff0cd] text-[#263f3b] shadow-[0_20px_60px_rgba(4,24,25,.58)] sm:max-w-sm"}
+          showCloseButton={false} onOpenAutoFocus={event => {
+            if (placementCoach) { event.preventDefault(); confirmation.current?.querySelector<HTMLElement>('[data-coach="confirm"]')?.focus(); }
+          }}>
+          <div ref={confirmation} className={placementCoach ? "grid max-w-sm gap-4 rounded-lg border-2 border-[#d0a853] bg-[#fff0cd] p-6 text-[#263f3b]" : "contents"}>
           <DialogHeader>
             <DialogTitle>{pendingPlacementCommand?.type === "PlaceInitialSettlement" ? "确认初始村庄位置" : "确认道路位置"}</DialogTitle>
             <DialogDescription className="font-medium leading-6 text-[#53645d]">
@@ -305,7 +284,7 @@ export function Board({
             <Button type="button" variant="outline" onClick={() => setPendingPlacementCommand(null)}>返回重选</Button>
             <Button
               type="button"
-              disabled={busy || pendingPlacementCommand === null}
+              data-coach="confirm" disabled={busy || pendingPlacementCommand === null}
               onClick={() => {
                 if (pendingPlacementCommand === null) return;
                 const command = pendingPlacementCommand;
@@ -316,11 +295,50 @@ export function Board({
               确认放置
             </Button>
           </DialogFooter>
+          </div>{pendingPlacementCommand && placementCoach?.(confirmation)}
         </DialogContent>
       </Dialog>
+      {pendingPlacementCommand === null && placementCoach?.(null)}
     </section>
   );
 }
+
+const BoardGrid = memo(function BoardGrid({ edges, vertices }: Pick<GameView["map"], "edges" | "vertices">) {
+  const byId = new Map(vertices.map(vertex => [vertex.id, vertex]));
+  return <>
+          <g className="board-edges" aria-label="道路位置">
+            {edges.map((edge) => {
+              const [firstId, secondId] = edge.vertexIds;
+              const first = byId.get(firstId);
+              const second = byId.get(secondId);
+
+              if (first === undefined || second === undefined) return null;
+
+              return (
+                <line
+                  key={edge.id}
+                  data-edge-id={edge.id}
+                  x1={first.x * BOARD_HEX_SIZE}
+                  y1={first.y * BOARD_HEX_SIZE}
+                  x2={second.x * BOARD_HEX_SIZE}
+                  y2={second.y * BOARD_HEX_SIZE}
+                />
+              );
+            })}
+          </g>
+          <g className="board-vertices" aria-label="建筑位置">
+            {vertices.map((vertex) => (
+              <circle
+                key={vertex.id}
+                data-vertex-id={vertex.id}
+                cx={vertex.x * BOARD_HEX_SIZE}
+                cy={vertex.y * BOARD_HEX_SIZE}
+                r="4.5"
+              />
+            ))}
+          </g>
+  </>;
+});
 
 function isRoadCommand(command: GameCommand): command is Extract<GameCommand, { type: "PlaceInitialRoad" | "BuildRoad" | "BuildFreeRoad" }> {
   return command.type === "PlaceInitialRoad" || command.type === "BuildRoad" || command.type === "BuildFreeRoad";

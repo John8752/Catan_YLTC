@@ -49,7 +49,7 @@ export function GameControls({
     return (
       <div className="action-stack grid-cols-2">
         <DevelopmentControls game={game} busy={busy} onCommand={onCommand} />
-        <Button type="button" disabled={busy} onClick={() => onCommand({ type: "RollDice" })}>
+        <Button data-coach="roll" type="button" disabled={busy} onClick={() => onCommand({ type: "RollDice" })}>
           {busy ? "掷骰中…" : "掷骰子"}
         </Button>
       </div>

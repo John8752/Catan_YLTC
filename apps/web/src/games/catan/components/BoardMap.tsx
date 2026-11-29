@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { GameView } from "@catan/protocol/catan";
 import { ResourceIcon } from "./ResourceIcon.js";
 
@@ -35,7 +36,7 @@ const PORT_METRICS = {
   cornerRadius: 7,
 } as const;
 
-export function boardViewBox(map: GameMapView): string {
+export function boardViewBox(map: Pick<GameMapView, "hexes" | "vertices" | "ports">): string {
   const portMetrics = PORT_METRICS;
   // Fit the actual renderer bounds, including signs and a safe margin for pieces
   // and target rings. A fixed profile box wastes width and can crop outer ports.
@@ -60,7 +61,7 @@ export function boardViewBox(map: GameMapView): string {
   return `${left} ${top} ${right - left} ${bottom - top}`;
 }
 
-export function BoardTerrain({ map, hexSize = BOARD_HEX_SIZE }: BoardMapProps) {
+export const BoardTerrain = memo(function BoardTerrain({ map, hexSize = BOARD_HEX_SIZE }: BoardMapProps) {
   return (
     <g filter="url(#tile-shadow)">
       <TerrainGradients />
@@ -72,7 +73,7 @@ export function BoardTerrain({ map, hexSize = BOARD_HEX_SIZE }: BoardMapProps) {
           <g
             key={tile.id}
             className={`hex-tile terrain-${tile.terrain}`}
-            data-hex-id={tile.id}
+            data-coach={tile.id} data-hex-id={tile.id}
             transform={`translate(${center.x} ${center.y})`}
             role="group"
             aria-label={`${terrainLabel(tile.terrain)}${tile.numberToken === null ? "" : `，点数 ${tile.numberToken}`}`}
@@ -108,9 +109,9 @@ export function BoardTerrain({ map, hexSize = BOARD_HEX_SIZE }: BoardMapProps) {
       })}
     </g>
   );
-}
+}, (a, b) => a.hexSize === b.hexSize && a.map.hexes === b.map.hexes);
 
-export function BoardPorts({ map, hexSize = BOARD_HEX_SIZE }: BoardMapProps) {
+export const BoardPorts = memo(function BoardPorts({ map, hexSize = BOARD_HEX_SIZE }: BoardMapProps) {
   const portMetrics = PORT_METRICS;
   return (
     <g className="board-ports" aria-label="港口">
@@ -157,7 +158,7 @@ export function BoardPorts({ map, hexSize = BOARD_HEX_SIZE }: BoardMapProps) {
       })}
     </g>
   );
-}
+}, (a, b) => a.hexSize === b.hexSize && a.map.ports === b.map.ports && a.map.vertices === b.map.vertices);
 
 export function axialToPixel(q: number, r: number, hexSize = BOARD_HEX_SIZE) {
   return {

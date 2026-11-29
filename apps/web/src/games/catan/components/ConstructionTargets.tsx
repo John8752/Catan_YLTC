@@ -65,7 +65,7 @@ export function ConstructionTargets({
             key={edge.id}
             className="construction-target construction-target-road"
             data-build-target-kind="road"
-            data-build-target-id={edge.id}
+            data-coach={edge.id} data-build-target-id={edge.id}
             role="button"
             tabIndex={busy ? -1 : 0}
             aria-disabled={busy}
@@ -100,7 +100,7 @@ export function ConstructionTargets({
             className={`construction-target construction-target-${vertexTargetKind}${isSetupSettlementTarget ? " construction-target-setup" : ""}`}
             data-build-target-kind={vertexTargetKind}
             data-build-target-context={isSetupSettlementTarget ? "setup" : "build"}
-            data-build-target-id={vertex.id}
+            data-coach={vertex.id} data-build-target-id={vertex.id}
             transform={`translate(${vertex.x * coordinateScale} ${vertex.y * coordinateScale})`}
             role="button"
             tabIndex={busy ? -1 : 0}

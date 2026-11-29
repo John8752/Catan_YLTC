@@ -30,7 +30,7 @@ export function PokerTable({ updates, room, session, busy, error, connectionStat
   const game = room.game, host = room.hostPlayerId === session.playerId, stage = useRef<HTMLDivElement>(null);
   const [skin, setSkin] = useState<"green" | "midnight">("green"), [results, setResults] = useState(false);
   const [selectedHand, setSelectedHand] = useState<number | null>(null);
-  const selected = game?.history.find((h) => h.handNumber === selectedHand) ?? game?.history.at(-1);
+  const selected = results && game ? game.history[selectedHand === null ? game.history.length - 1 : selectedHand - 1] : undefined;
   usePokerMotion(stage, game, snapshotEpoch);
   const sound = usePokerAudio(game, snapshotEpoch, connectionState === "live");
   useEffect(() => { setResults(false); setSelectedHand(null); }, [game?.id]);

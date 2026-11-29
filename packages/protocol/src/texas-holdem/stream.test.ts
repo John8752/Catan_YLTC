@@ -55,3 +55,11 @@ it("rejects a missing history base and starts fresh on a snapshot, new viewer or
   const old = createPlatformRoomEncoder("games-v3"); old(match.room()); match.fold();
   expect(old(match.room()).type).toBe("room_state");
 });
+
+it("ignores a late snapshot from the previous match after a new hand table starts", () => {
+  const match = setup(), decode = createPlatformRoomDecoder(), old = match.room();
+  decode({ type: "room_state", room: old });
+  const current = { ...old, revision: old.revision + 4, matchId: "new", game: { ...old.game!, id: "new" } };
+  decode({ type: "room_state", room: current });
+  expect(decode({ type: "room_state", room: old })).toEqual({ type: "room_state", room: current });
+});

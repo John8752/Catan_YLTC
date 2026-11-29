@@ -17,7 +17,8 @@ export function PokerPlayfield({ members, game, viewerId, stageRef, skin, onResu
     observer.observe(node);
     return () => observer.disconnect();
   }, [stageRef]);
-  const points = useMemo(() => pokerSeatPositions(game.players.map(player => player.id), viewerId, height), [game.players, viewerId, height]);
+  const order = JSON.stringify(game.players.map(player => player.id));
+  const points = useMemo(() => pokerSeatPositions(JSON.parse(order) as string[], viewerId, height), [order, viewerId, height]);
   const uid = useId().replaceAll(":", ""), pot = game.result ? game.result.pots.reduce((n, p) => n + p.amount, 0) : game.pot;
   const winners = game.result ? [...new Set(game.result.pots.flatMap((p) => p.winnerIds))] : [];
   const winningCards = winners.length === 1 ? game.result?.shown.find((s) => s.playerId === winners[0])?.rank.cards : undefined;
@@ -37,7 +38,16 @@ export function PokerPlayfield({ members, game, viewerId, stageRef, skin, onResu
       <button className="min-h-8 rounded-full border border-[#c5b780]/45 bg-[#0b2c22]/90 px-3 text-[10px] text-[#f1e3bd] outline-none hover:bg-[#304d37] focus-visible:ring-2 focus-visible:ring-[#e5c680]" onClick={onResults}>{game.phase.kind === "finished" ? "查看最终排名" : "查看摊牌与底池"}</button>
     </section>}
     {controls}
-    {game.players.map((p) => <PokerSeat key={p.id} player={p} member={members.find((m) => m.id === p.id)!} game={game} point={points.get(p.id)!} own={p.id === viewerId} />)}
+    {game.players.map(player => {
+      const own = player.id === viewerId, acting = game.phase.kind === "betting" && game.phase.actorId === player.id;
+      const role = game.buttonId === player.id ? "庄" : game.smallBlindId === player.id ? "小盲" : game.bigBlindId === player.id ? "大盲" : "";
+      const winner = winners.includes(player.id);
+      return <PokerSeat key={player.id} player={player} color={members.find(member => member.id === player.id)!.color}
+        point={points.get(player.id)!} own={own} acting={acting} role={role} winner={winner}
+        deadline={acting ? game.deadline : null} handName={own ? game.you.handName : null}
+        winningCards={winner ? game.result?.shown.find(shown => shown.playerId === player.id)?.rank.cards : undefined}
+        actionCoversAvatar={own && acting && !(game.legal.call !== null && game.legal.maxRaiseTo <= game.currentBet)}/>;
+    })}
     <div className="absolute left-[48%] top-[21%] -rotate-12" aria-hidden="true" data-poker-deck="true"><span className="poker-mini-back absolute translate-x-1 translate-y-0.5" /><span className="poker-mini-back absolute" /></div>
   </div>;
 }

@@ -1,10 +1,11 @@
-import { changedFields, sameValue } from "../platform/delta.js";
+import { applyEntities, changedFields, entityDelta, sameValue, type EntityDelta } from "../platform/delta.js";
 import { pokerHistoryReader, type PokerRoomView, type PokerView } from "./index.js";
 
 export interface PokerDelta {
   type: "poker_delta"; roomId: string; matchId: string; viewerId: string; baseRevision: number; revision: number;
   room: Partial<Pick<PokerRoomView, "members" | "hostPlayerId" | "settings">>;
-  game: Partial<Omit<PokerView, "history" | "id">>;
+  game: Partial<Omit<PokerView, "history" | "id" | "players">>;
+  players?: EntityDelta<PokerView["players"][number]>;
   history?: { from: number; records: PokerView["history"] };
 }
 
@@ -14,8 +15,10 @@ export function pokerDelta(before: PokerRoomView, after: PokerRoomView): PokerDe
     baseRevision: before.revision, revision: after.revision,
     room: changedFields({ members: before.members, hostPlayerId: before.hostPlayerId, settings: before.settings },
       { members: after.members, hostPlayerId: after.hostPlayerId, settings: after.settings }),
-    game: changedFields(previous, current, ["history", "id"]),
+    game: changedFields(previous, current, ["history", "id", "players"]),
   };
+  const players = entityDelta(previous.players, current.players, p => p.id);
+  if (players) delta.players = players;
   if (previous.revision === current.revision || (previous.handNumber === current.handNumber && current.phase.kind === "betting")) return delta;
   const old = pokerHistoryReader(previous), next = pokerHistoryReader(current);
   // Only the last previously settled hand can acquire a voluntary reveal.
@@ -34,5 +37,6 @@ export function applyPokerDelta(before: PokerRoomView, delta: PokerDelta): Poker
       || records.some((hand, index) => hand.handNumber !== from + index + 1)) throw Error("Invalid poker history interval");
     history = [...history.slice(0, from), ...records];
   }
-  return { ...before, ...delta.room, revision: delta.revision, game: { ...game, ...delta.game, history } };
+  const players = delta.players ? [...applyEntities(game.players, delta.players, p => p.id)] : game.players;
+  return { ...before, ...delta.room, revision: delta.revision, game: { ...game, ...delta.game, history, players } };
 }

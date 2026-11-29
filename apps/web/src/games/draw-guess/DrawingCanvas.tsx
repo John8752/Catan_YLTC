@@ -3,7 +3,7 @@ import { DRAW_COLORS, DRAW_BACKGROUNDS, DRAW_LIMITS, type DrawingData, type Draw
 import { cn } from "../../lib/utils.js";
 import { DrawingToolbar } from "./DrawingToolbar.js";
 import { useDrawingHistory } from "./use-drawing-history.js";
-import { paintStrokeTail, reconcileDrawing } from "./drawing-paint.js";
+import { reconcileDrawing } from "./drawing-paint.js";
 export { paint } from "./drawing-paint.js";
 
 export function DrawingPreview({ strokes, background, label = "传来的画作" }: DrawingData & { readonly label?: string }) {
@@ -18,7 +18,7 @@ export function DrawingPreview({ strokes, background, label = "传来的画作" 
   }, [strokes, background]);
   return <canvas ref={ref} width={800} height={600} role="img" aria-label={label} className="block aspect-[4/3] w-full rounded-xl border border-slate-200 bg-white" />;
 }
-export function DrawingCanvas({ data, onChange, disabled, onStrokeEnd }: { readonly data: DrawingData; readonly onStrokeEnd?: ((data: DrawingData) => void) | undefined; readonly onChange: (data: DrawingData) => void; readonly disabled: boolean }) {
+export function DrawingCanvas({ data, onChange, disabled }: { readonly data: DrawingData; readonly onChange: (data: DrawingData) => void; readonly disabled: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), activePointer = useRef<number | null>(null);
   const history = useDrawingHistory(data, onChange);
   const latest = useRef(history.value); latest.current = history.value;
@@ -50,13 +50,6 @@ export function DrawingCanvas({ data, onChange, disabled, onStrokeEnd }: { reado
     return [Math.round(Math.max(0, Math.min(800, (event.clientX - rect.left) / rect.width * 800))), Math.round(Math.max(0, Math.min(600, (event.clientY - rect.top) / rect.height * 600)))];
   };
   function publish(next: DrawingData, start = false) {
-    const previous = latest.current;
-    const ctx = ref.current?.getContext("2d");
-    if (ctx && painted.current?.strokes === previous.strokes && painted.current.background === previous.background) {
-      const from = start ? 0 : previous.strokes.at(-1)!.points.length;
-      paintStrokeTail(ctx, next.strokes.at(-1)!, from, next.background ?? DRAW_BACKGROUNDS[0]);
-      painted.current = next;
-    }
     latest.current = next;
     if (start) history.record(next);
     else history.continueGesture(next);
@@ -104,14 +97,14 @@ export function DrawingCanvas({ data, onChange, disabled, onStrokeEnd }: { reado
     setCursor(point); if (penKey.current) extendStroke(point);
   }
   function liftKey() {
-    if (penKey.current) { penKey.current = false; setDrawing(false); onStrokeEnd?.(latest.current); }
+    if (penKey.current) { penKey.current = false; setDrawing(false); }
   }
   function up(event: PointerEvent<HTMLCanvasElement>) {
     if (activePointer.current !== event.pointerId) return;
     if (event.type === "pointerup" && !disabled) extendStroke(position(event));
     activePointer.current = null; setDrawing(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    onStrokeEnd?.(latest.current);
+
   }
   function undo() { setLimit(false); history.undo(); }
   function redo() { setLimit(false); history.redo(); }

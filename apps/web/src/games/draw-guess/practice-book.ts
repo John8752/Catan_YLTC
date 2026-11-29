@@ -1,3 +1,4 @@
+import { projectDrawGuess } from "@catan/protocol/draw-guess";
 import { createDrawGuess, executeDrawGuess, taskFor, type DrawGuessState, type EditablePage, type Stroke } from "@catan/game-core/draw-guess";
 
 const players = [{ id: "you", name: "你" }, { id: "lin", name: "小林" }, { id: "an", name: "小安" }];
@@ -23,7 +24,17 @@ export function passPage(state: DrawGuessState, page: EditablePage) {
     next = submit(next, "lin", { kind: "text", text: "蜡烛" });
     return submit(next, "an", { kind: "text", text: "小船" });
   }
-  next = submit(next, "lin", { kind: "drawing", strokes: balloon });
-  next = submit(next, "an", { kind: "drawing", strokes: [ink([[372, 410], [372, 235], [426, 235], [426, 410], [372, 410]]), ink([[396, 231], [380, 207], [403, 165], [413, 205], [396, 231]], "#ef9135")] });
+  const sketches: ReadonlyMap<string, readonly Stroke[]> = new Map([
+    ["小船", boat], ["气球", balloon],
+    ["蜡烛", [ink([[372, 410], [372, 235], [426, 235], [426, 410], [372, 410]]), ink([[396, 231], [380, 207], [403, 165], [413, 205], [396, 231]], "#ef9135")]],
+  ]);
+  for (const friend of ["lin", "an"]) {
+    const input = projectDrawGuess(next, friend, null).task?.input;
+    const strokes = input?.kind === "text" ? sketches.get(input.text) : undefined;
+    if (strokes) next = submit(next, friend, { kind: "drawing", strokes });
+  }
+  if (next.phase.kind === "work") {
+    next = executeDrawGuess(next, null, { type: "expire", step: next.phase.step, matchId: next.id });
+  }
   return executeDrawGuess(next, null, { type: "reveal", matchId: next.id, expectedCursor: 0 });
 }

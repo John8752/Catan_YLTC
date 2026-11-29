@@ -28,8 +28,9 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1280, hei
         await expect(target("word-蜡烛")).toBeFocused();
         await page.keyboard.press("Enter");
       } else await target("word-蜡烛").tap();
-      async function draw() {
-        await expect(cue("canvas").locator("[data-spotlight]")).toBeVisible();
+      async function draw(keepDrawing = false) {
+        await expect(table.locator("[data-spotlight]")).toHaveCount(0);
+        await expect(target("submit")).toBeDisabled();
         const canvas = target("canvas");
         await expect.poll(() => canvas.evaluate(el => {
           const box = el.getBoundingClientRect();
@@ -37,21 +38,19 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1280, hei
         })).toBe(true);
         const bounds = (await canvas.boundingBox())!;
         const x = Math.round(bounds.x + bounds.width / 2), y = Math.round(bounds.y + bounds.height / 2);
-        for (const dx of [0, 20]) {
-          if (device.name === "desktop") {
-            await expect(canvas).toBeFocused();
-            await page.keyboard.press("ArrowRight"); await page.keyboard.down("Space");
-            await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowRight"); await page.keyboard.up("Space");
-          } else {
-            const touch = await context.newCDPSession(page);
-            await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + dx, y }] });
-            await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx + 12, y: y + 28 }] });
-            await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-            await touch.detach();
-          }
-          if (dx === 0) await expect(cue("canvas")).toBeVisible();
+        if (device.name === "desktop") {
+          await expect(canvas).toBeFocused();
+          await page.keyboard.down("Space");
+          await page.keyboard.press("ArrowDown"); await page.keyboard.up("Space");
+        } else await page.touchscreen.tap(x, y);
+        await expect(target("submit")).toBeEnabled();
+        if (keepDrawing) {
+          await table.getByRole("button", { name: "撤销", exact: true }).click();
+          await expect(target("submit")).toBeDisabled();
+          await table.getByRole("button", { name: "重做", exact: true }).click();
+          await canvas.click({ position: { x: 30, y: 30 } });
+          await expect(target("submit")).toBeEnabled();
         }
-        await expect(cue("submit")).toBeVisible();
         await target("submit").click();
       }
       await draw();
@@ -60,7 +59,7 @@ for (const device of [{ name: "desktop", options: { viewport: { width: 1280, hei
       await expect(target("submit")).toBeDisabled();
       await target("guess").fill("气球");
       await target("submit").click();
-      await draw();
+      await draw(true);
       for (const [i, label] of ["看小林猜的词", "看小安的画", "结束练习"].entries()) {
         await expect(cue("reveal-" + i)).toBeVisible();
         await expect(target("reveal-" + i)).toBeInViewport();

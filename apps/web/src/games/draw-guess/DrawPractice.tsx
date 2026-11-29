@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { executeDrawGuess, guessCharacterCount, type EditablePage } from "@catan/game-core/draw-guess";
 import { projectDrawGuess, type DrawGuessView } from "@catan/protocol/draw-guess";
 import { CoachSpotlight, type Lesson } from "../../components/practice/CoachSpotlight.js";
 import { PracticeDialog } from "../../components/practice/PracticeDialog.js";
+import { Button } from "../../components/ui/button.js";
 import { DrawWorkSurface } from "./DrawWork.js";
 import { GallerySurface } from "./Gallery.js";
 import { openBook, passPage } from "./practice-book.js";
@@ -12,30 +13,32 @@ function DrawingTask({ game, submit, leave }: { game: DrawGuessView; submit: (pa
   const task = game.task!;
   const [page, change] = useState<EditablePage>(() => task.kind === "opening" ? { kind: "opening", word: "", strokes: [] }
     : task.kind === "text" ? { kind: "text", text: "" } : { kind: "drawing", strokes: [] });
-  const [inkReady, setInkReady] = useState(false);
   const scene = useRef<HTMLDivElement>(null);
   const viewport = useGuessViewport(page.kind === "text");
-  function lesson(): Lesson {
+  const drawing = page.kind === "drawing" || (page.kind === "opening" && !!page.word);
+  useEffect(() => { if (drawing) scene.current?.querySelector<HTMLCanvasElement>("canvas[data-coach=canvas]")?.focus(); }, [drawing]);
+  function lesson(): Lesson | null {
     if (page.kind === "opening" && !page.word) return { target: "word-蜡烛", title: "选「蜡烛」当你的题目", text: "下一位朋友只能看到你的画。试试看，能让他猜出蜡烛吗？" };
     if (page.kind === "text") {
       return guessCharacterCount(page.text) === task.hintLength
         ? { target: "submit", title: "把你猜的词传下去", text: "下一位只会看到你写的字，然后要把它画出来。猜成别的也没关系。" }
         : { target: "guess", title: "看看小安画了什么", text: "红色的圆下面拖着一根线。想好就写下你的猜测，字数提示是两个字。" };
     }
-    if (inkReady) return { target: "submit", title: "画好了，点「完成并提交」", text: page.kind === "opening" ? "你的画会交给小林猜。你也会收到另一位朋友的画。" : "这一棒已经画完了。交稿后，我们一起翻开你最初那本画册。" };
-    return page.kind === "opening"
-      ? { target: "canvas", title: "画给小林猜", text: "在画布上画一根蜡烛，再添一笔火苗。用手指或鼠标画两笔。用键盘时，按住空格，用方向键画线，松开就收笔。" }
-      : { target: "canvas", title: "把「小船」画出来", text: "这是小安传给你的词。画一笔船身，再画一笔船帆，下一位就能看懂了。" };
+    return null;
   }
+  const guide = lesson();
   return <>
     <div ref={scene} style={viewport.style} className="mx-auto flex h-dvh max-w-3xl flex-col gap-2 bg-[#f5f1e9] p-2 text-slate-900">
-      <h1 className="font-display text-lg font-semibold">传画猜词 <span className="text-sm font-normal">第 {task.step + 1} / {game.totalSteps} 轮</span></h1>
-      <DrawWorkSurface game={game} onStrokeEnd={data => { if (data.strokes.filter(s => s.points.length > 1).length >= 2) setInkReady(true); }} insidePracticeDialog compactGuess={viewport.compact} draft={{
+      <header className="flex items-center justify-between gap-2"><h1 className="font-display text-lg font-semibold">传画猜词 <span className="text-sm font-normal">第 {task.step + 1} / {game.totalSteps} 轮</span></h1>
+        {drawing && <Button variant="ghost" className="min-h-11" onClick={leave}>退出教学</Button>}
+      </header>
+      {drawing && <p className="text-sm">随手画，画好就点「完成并提交」。</p>}
+      <DrawWorkSurface game={game} insidePracticeDialog compactGuess={viewport.compact} draft={{
         page, change, submit: async () => submit(page), submitting: false, submitError: null,
         reroll: async () => {}, rerolling: false, rerollError: null, locked: false,
       }}/>
     </div>
-    <CoachSpotlight scene={scene} lesson={lesson()} retry={false} next={leave} leave={leave}/>
+    {guide && <CoachSpotlight scene={scene} lesson={guide} retry={false} next={leave} leave={leave}/>}
   </>;
 }
 

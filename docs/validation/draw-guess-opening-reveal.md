@@ -34,3 +34,7 @@ Reviewed desktop opening and gallery screenshots, four/six-player phone reveal s
 Engine: Chromium device emulation with DPR 3 for the phone descriptors. No physical iPhone or iOS Safari testing was performed.
 
 The full browser suite also covers existing Catan phone layouts and platform behavior. Catan's existing small port text and tight/clipped port bounds in some browser-area views remain visible in its four/six-player screenshots; this draw-guess change does not alter those surfaces or claim to resolve their readability.
+
+## 2026-11-29 带练与局部更新
+
+第一棒自由画蜡烛，下一棒看图猜词，再画别人传来的词。画画期间可以点一下就交，也可以换笔、撤销或继续画。交稿的空稿判断复用正式牌桌。六人揭晓后的单页表态增量为 233 B，完整座位视图为 25,723 B。画笔测试记录线段调用；在一次界面更新合并旧笔末尾的两段和下一笔的落点时，画布只追加这两段和一个点。 [六款游戏带练与验证范围](../design/table-practice.md)

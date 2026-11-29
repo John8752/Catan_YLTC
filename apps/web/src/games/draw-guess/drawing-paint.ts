@@ -46,9 +46,17 @@ export function paint(ctx: CanvasRenderingContext2D, strokes: readonly Stroke[],
   ctx.restore();
 }
 
+function sameBrush(a: Stroke, b: Stroke) {
+  return a.color === b.color && a.width === b.width && (a.tool ?? "pen") === (b.tool ?? "pen");
+}
+
+function startsWithStroke(next: Stroke, previous: Stroke) {
+  return next.points.length >= previous.points.length && sameBrush(next, previous)
+    && previous.points.every((point, i) => point === next.points[i] || (point[0] === next.points[i]![0] && point[1] === next.points[i]![1]));
+}
+
 function equalStroke(a: Stroke, b: Stroke) {
-  return a === b || (a.color === b.color && a.width === b.width && (a.tool ?? "pen") === (b.tool ?? "pen")
-    && a.points.length === b.points.length && a.points.every(([x, y], i) => x === b.points[i]![0] && y === b.points[i]![1]));
+  return a === b || (a.points.length === b.points.length && startsWithStroke(b, a));
 }
 
 /** Reconcile undo, redo, clears and external drafts inside the affected ink bounds. */
@@ -62,6 +70,14 @@ export function reconcileDrawing(ctx: CanvasRenderingContext2D, previous: Drawin
   let common = 0;
   while (common < previous.strokes.length && common < next.strokes.length
     && equalStroke(previous.strokes[common]!, next.strokes[common]!)) common++;
+  // A render can coalesce multiple pointer moves and the beginning of the next stroke.
+  if (common === previous.strokes.length - 1) {
+    const before = previous.strokes[common]!, after = next.strokes[common];
+    if (after && startsWithStroke(after, before)) {
+      paintStrokeTail(ctx, after, before.points.length, paper);
+      common++;
+    }
+  }
   if (common === previous.strokes.length) {
     for (const stroke of next.strokes.slice(common)) paintStrokeTail(ctx, stroke, 0, paper);
     return;

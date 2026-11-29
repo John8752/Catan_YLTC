@@ -29,13 +29,25 @@ test.describe("@draw-guess", () => {
     await context.addInitScript((session) => localStorage.setItem("catan-yltc-seat", JSON.stringify(session)), host);
     const page = await context.newPage();
     try {
+      await page.addInitScript(() => {
+        const start = OscillatorNode.prototype.start;
+        OscillatorNode.prototype.start = function(when) {
+          document.documentElement.dataset.notes = String(1 + Number(document.documentElement.dataset.notes ?? 0));
+          start.call(this, when);
+        };
+      });
+      const notes = () => page.evaluate(() => Number(document.documentElement.dataset.notes ?? 0));
       await page.goto("/"); await page.getByRole("button", { name: "开始传画猜词" }).click();
-      for (const session of sessions) {
+      await page.getByLabel("六个候选词").getByRole("button").first().click();
+      await expect.poll(notes).toBe(2);
+      for (const session of sessions.slice().reverse()) {
+        expect(await notes()).toBe(2); // Other simultaneous submissions preserve this seat’s current task.
         const game = (await snapshot(request, session)).game!, task = game.task!;
         expect((await request.post(`/api/rooms/${host.roomId}/draw-guess/commands`, { data: { seatToken: session.seatToken, commandId: `font-${task.id}`, command: { type: "submit", matchId: game.id, taskId: task.id, page: { kind: "opening", word: task.suggestions[0]!, strokes: [{ color: "#222222", width: 8, points: [[10, 10], [30, 30]] }] } } } })).ok()).toBe(true);
       }
       const input = page.getByRole("textbox", { name: "你的猜测", exact: true });
       await expect(input).toHaveCSS("font-size", "16px");
+      await expect.poll(notes).toBe(4); // A fresh guessing task is actionable for the same seat.
       await page.evaluate(() => { document.documentElement.style.fontSize = "20px"; });
       await expect(input).toHaveCSS("font-size", "20px");
       await page.evaluate(() => { document.documentElement.style.fontSize = "12px"; });

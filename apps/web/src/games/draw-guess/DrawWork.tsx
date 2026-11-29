@@ -2,7 +2,7 @@ import type { DrawTransport } from "./api.js";
 import { useEffect, useState } from "react";
 import type { AnyRoomView } from "@catan/protocol/platform";
 import type { DrawGuessView } from "@catan/protocol/draw-guess";
-import { guessCharacterCount, pageIsEmpty, type DrawingData, type PageContent } from "@catan/game-core/draw-guess";
+import { guessCharacterCount, pageIsEmpty, type PageContent } from "@catan/game-core/draw-guess";
 import type { PlayerSession } from "../../room-session.js";
 import { Button } from "../../components/ui/button.js";
 import { DrawingCanvas, DrawingPreview } from "./DrawingCanvas.js";
@@ -34,8 +34,8 @@ export function DrawWork({ game, session, onRoom, transport, compactGuess = fals
 }
 
 type WorkDraft = Pick<ReturnType<typeof useDraft>, "page" | "change" | "submit" | "submitting" | "submitError" | "reroll" | "rerolling" | "rerollError" | "locked">;
-export function DrawWorkSurface({ game, draft, compactGuess = false, insidePracticeDialog = false, onStrokeEnd }: {
-  onStrokeEnd?: (data: DrawingData) => void; game: DrawGuessView; draft: WorkDraft; compactGuess?: boolean; insidePracticeDialog?: boolean;
+export function DrawWorkSurface({ game, draft, compactGuess = false, insidePracticeDialog = false }: {
+  game: DrawGuessView; draft: WorkDraft; compactGuess?: boolean; insidePracticeDialog?: boolean;
 }) {
   const task = game.task!;
   const page = draft.page;
@@ -66,8 +66,8 @@ export function DrawWorkSurface({ game, draft, compactGuess = false, insidePract
   return <section className={cn("flex min-h-0 min-w-0 flex-1 flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-2 sm:p-3", compactGuess && "gap-1 sm:p-2")} aria-label="本轮任务">
     <div className="flex shrink-0 items-center justify-between gap-2"><h2 className="text-base font-semibold">{task.kind === "opening" ? page.kind === "opening" && page.word ? "画出这个词" : "先选一个词，再开始画" : task.kind === "drawing" ? "把这句话画出来" : "这幅画在说什么？"}</h2><Deadline game={game} /></div>
     {task.input && (page.kind === "text" ? <GuessPicture content={task.input} /> : <div className="shrink-0"><PageDisplay content={task.input} /></div>)}
-    {page.kind === "opening" && page.word && <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl bg-amber-50 px-3"><p aria-label="本轮题目" className="min-w-0 break-words text-lg font-semibold">{page.word}</p><Button variant="ghost" disabled={draft.locked} className="min-h-11 shrink-0" onClick={() => setChoosing(true)}>换词</Button></div>}
-    {page.kind !== "text" ? <DrawingCanvas onStrokeEnd={onStrokeEnd} data={page} onChange={(drawing) => draft.change({ ...page, ...drawing })} disabled={draft.locked || (page.kind === "opening" && !page.word)} /> : <>
+    {page.kind === "opening" && page.word && <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl bg-amber-50 px-3"><p aria-label="本轮题目" className="min-w-0 break-words text-lg font-semibold">{page.word}</p>{!insidePracticeDialog && <Button variant="ghost" disabled={draft.locked} className="min-h-11 shrink-0" onClick={() => setChoosing(true)}>换词</Button>}</div>}
+    {page.kind !== "text" ? <DrawingCanvas data={page} onChange={(drawing) => draft.change({ ...page, ...drawing })} disabled={draft.locked || (page.kind === "opening" && !page.word)} /> : <>
       <div className="flex shrink-0 items-center justify-between gap-2 rounded-lg bg-amber-50 px-2 py-1 text-sm text-amber-900">
         <p aria-label="字数提示">{task.hintLength === null ? "凭想象猜，字数不限" : `提示：${task.hintLength} 个字`}</p>
         <span className="shrink-0" aria-live="polite">已输入 {length}{task.hintLength !== null && ` / ${task.hintLength}`} 字</span>

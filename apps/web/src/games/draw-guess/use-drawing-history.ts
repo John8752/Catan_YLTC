@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { DrawingData } from "@catan/game-core/draw-guess";
 import { drawingHistory, normalizedDrawing, recordDrawing, redoDrawing, undoDrawing, type DrawingHistory } from "./drawing-history.js";
 
 export function useDrawingHistory(data: DrawingData, onChange: (data: DrawingData) => void) {
   const [history, setHistory] = useState(() => drawingHistory(data));
   const current = useRef(history), published = useRef(history.present);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const incoming = normalizedDrawing(data);
     if (incoming.strokes !== published.current.strokes || incoming.background !== published.current.background) {
       const next = drawingHistory(incoming); current.current = next; published.current = next.present; setHistory(next);

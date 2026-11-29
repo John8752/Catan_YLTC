@@ -1,24 +1,35 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PokerView } from "@catan/protocol/texas-holdem";
 import { pokerEffectTimeline, PokerMotionCursor } from "./motion-cursor.js";
 import { createPokerAudio, type PokerSound } from "./poker-audio.js";
+import { useDecisionCue } from "../../hooks/use-decision-cue.js";
 const KEY = "yltc-poker-sound";
 export function usePokerAudio(game: PokerView | null, epoch: number, live: boolean) {
   const [enabled, setEnabled] = useState(() => { try { return localStorage.getItem(KEY) !== "off"; } catch { return true; } });
   const audio = useRef<ReturnType<typeof createPokerAudio> | null>(null), cursor = useRef(new PokerMotionCursor());
   const preference = useRef(enabled); preference.current = enabled;
-  const previous = useRef<{ id: string; epoch: number; revision: number; mine: boolean } | null>(null);
+  const [ready, setReady] = useState(false);
+  const delay = useRef(0), disconnectedEpoch = useRef<number | null>(null);
+  const unlock = useCallback(async () => {
+    const instance = audio.current;
+    if (instance) {
+      const ok = await instance.unlock();
+      if (instance === audio.current) setReady(ok);
+    }
+  }, []);
+  const readyBeforeHide = useRef(false);
+  if (ready) readyBeforeHide.current = true;
   useEffect(() => {
     audio.current = createPokerAudio(); audio.current.setMuted(!preference.current);
-    const gesture = (event: Event) => { if (event.target instanceof Element && event.target.closest("[data-poker-sound-control]")) return; if (preference.current) audio.current?.unlock(); };
-    const visibility = () => { if (document.visibilityState !== "visible") audio.current?.stop(); };
+    const gesture = (event: Event) => { if (event.target instanceof Element && event.target.closest("[data-poker-sound-control]")) return; if (preference.current) void unlock(); };
+    const visibility = () => { if (document.hidden) { audio.current?.stop(); setReady(false); } else if (preference.current && readyBeforeHide.current) void unlock(); };
     window.addEventListener("pointerdown", gesture, true); window.addEventListener("keydown", gesture, true); document.addEventListener("visibilitychange", visibility);
     return () => { window.removeEventListener("pointerdown", gesture, true); window.removeEventListener("keydown", gesture, true); document.removeEventListener("visibilitychange", visibility); audio.current?.dispose(); audio.current = null; };
-  }, []);
+  }, [unlock]);
   useEffect(() => {
-    const batch = cursor.current.consume(game, epoch), old = previous.current;
-    const mine = game?.phase.kind === "betting" && game.phase.actorId === game.you.id;
-    previous.current = game ? { id: game.id, epoch, revision: game.revision, mine } : null;
+    const batch = cursor.current.consume(game, epoch);
+    delay.current = 0;
+    if (!live) disconnectedEpoch.current = epoch;
     if (batch.reset || !live) audio.current?.stop();
     if (!game || !live || !batch.effects.length) return;
     const timeline = pokerEffectTimeline(batch.effects);
@@ -35,8 +46,12 @@ export function usePokerAudio(game: PokerView | null, epoch: number, live: boole
       }
       if (sound) audio.current?.play(sound, delay / 1000);
     }
-    if (old && old.id === game.id && old.epoch === epoch && old.revision + 1 === game.revision && !old.mine && mine) audio.current?.play("turn", Math.min((timeline.at(-1)!.delay + 180) / 1000, .4));
+    delay.current = Math.min((timeline.at(-1)!.delay + 180) / 1000, .4);
   }, [game, epoch, live]);
-  function toggle() { const next = !enabled; preference.current = next; setEnabled(next); audio.current?.setMuted(!next); if (next) audio.current?.unlock(); try { localStorage.setItem(KEY, next ? "on" : "off"); } catch { /* Preference is optional. */ } }
+  const decision = game?.phase.kind === "betting" && game.phase.actorId === game.you.id
+    ? `act/${game.handNumber}/${game.phase.street}/${game.revision}` : game?.canShowCards ? `show/${game.handNumber}` : null;
+  const chime = useCallback(() => audio.current?.play("turn", delay.current), []);
+  useDecisionCue(game ? `${game.id}/${game.you.id}` : null, decision, live && disconnectedEpoch.current !== epoch && enabled && ready, chime);
+  function toggle() { const next = !enabled; preference.current = next; setEnabled(next); audio.current?.setMuted(!next); if (next) void unlock(); else setReady(false); try { localStorage.setItem(KEY, next ? "on" : "off"); } catch { /* Preference is optional. */ } }
   return { enabled, toggle };
 }

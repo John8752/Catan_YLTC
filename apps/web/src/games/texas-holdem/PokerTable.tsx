@@ -1,13 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Menu, Palette, Volume2, VolumeX } from "lucide-react";
 import type { AnyRoomView } from "@catan/protocol/platform";
-import type { PokerCommand, PokerRoomView, PokerSettings, PokerView } from "@catan/protocol/texas-holdem";
+import type { PokerCommand, PokerRoomView, PokerSettings } from "@catan/protocol/texas-holdem";
 import { Button } from "../../components/ui/button.js";
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../../components/ui/dialog.js";
 import { DisbandRoomControl } from "../../components/DisbandRoomControl.js";
 import { getRoom, shuffleRoomMembers } from "../../api.js";
 import type { PlayerSession } from "../../room-session.js";
-import { randomId } from "../../lib/random-id.js";
+import { useCommandId } from "../../hooks/use-command-id.js";
 import { cn } from "../../lib/utils.js";
 import { sendPokerCommand, savePokerSettings } from "./api.js";
 import { PokerLobby } from "./PokerLobby.js";
@@ -15,7 +15,7 @@ import { PokerTurnControls } from "./PokerTurnControls.js";
 import { PokerHistory } from "./PokerHistory.js";
 import { PokerResults } from "./PokerResults.js";
 import { PokerPlayfield } from "./PokerPlayfield.js";
-import { pokerSeatPositions } from "./seat-layout.js";
+import { DeadlineText } from "./PokerDeadline.js";
 import { usePokerAudio } from "./use-poker-audio.js";
 import { usePokerMotion } from "./use-poker-motion.js";
 import type { RoomUpdates } from "../../room-updates.js";
@@ -25,18 +25,12 @@ interface Props {
   room: PokerRoomView; session: PlayerSession; busy: boolean; error: string | null; connectionState: "connecting" | "live" | "offline"; accountControl: ReactNode; snapshotEpoch: number;
   setRoom: (r: AnyRoomView) => void; runBusy: (fn: () => Promise<void>) => Promise<void>; handleStart: () => Promise<void>; handleLeave: () => Promise<void>; handleDisband: () => Promise<void>; onReturnToLobby: () => Promise<void>;
 }
-function useRemaining(game: PokerView | null) {
-  const d = game?.deadline, [remaining, setRemaining] = useState(0);
-  useEffect(() => { if (!d) { setRemaining(0); return; } const until = Date.now() + Math.max(0, d.deadlineAt - d.serverNow); const tick = () => setRemaining(Math.max(0, Math.ceil((until - Date.now()) / 1000))); tick(); const timer = window.setInterval(tick, 250); return () => window.clearInterval(timer); }, [d?.deadlineAt, d?.serverNow]);
-  return remaining;
-}
 export function PokerTable({ updates, room, session, busy, error, connectionState, accountControl, snapshotEpoch, setRoom, runBusy, handleStart, handleLeave, handleDisband, onReturnToLobby }: Props) {
-  const game = room.game, host = room.hostPlayerId === session.playerId, remaining = useRemaining(game), stage = useRef<HTMLDivElement>(null), [height, setHeight] = useState(600);
+  const idFor = useCommandId(session.playerId);
+  const game = room.game, host = room.hostPlayerId === session.playerId, stage = useRef<HTMLDivElement>(null);
   const [skin, setSkin] = useState<"green" | "midnight">("green"), [results, setResults] = useState(false);
   const [selectedHand, setSelectedHand] = useState<number | null>(null);
   const selected = game?.history.find((h) => h.handNumber === selectedHand) ?? game?.history.at(-1);
-  const points = pokerSeatPositions(game?.players.map((p) => p.id) ?? [], session.playerId, height);
-  useLayoutEffect(() => { const root = stage.current; if (!root) return; const measure = () => setHeight(root.getBoundingClientRect().height); measure(); const observer = new ResizeObserver(measure); observer.observe(root); return () => observer.disconnect(); }, [game?.id]);
   usePokerMotion(stage, game, snapshotEpoch);
   const sound = usePokerAudio(game, snapshotEpoch, connectionState === "live");
   useEffect(() => { setResults(false); setSelectedHand(null); }, [game?.id]);
@@ -45,9 +39,10 @@ export function PokerTable({ updates, room, session, busy, error, connectionStat
   async function refreshOnError(fn: () => Promise<PokerRoomView>) { await runBusy(async () => { try { setRoom(await fn()); } catch (e) { try { setRoom(await getRoom(session)); } catch { /* Connection banner handles recovery. */ } throw e; } }); }
   async function action(a: PokerCommand["action"]) {
     if (!game) return;
-    const commandId = randomId();
+    const command = { matchId: game.id, handNumber: game.handNumber, expectedRevision: game.revision, action: a };
+    const commandId = idFor(command);
     await runBusy(async () => {
-      try { await confirmRoomCommand(updates, session, await sendPokerCommand(session, commandId, { matchId: game.id, handNumber: game.handNumber, expectedRevision: game.revision, action: a }), { gameId: "texas-holdem", matchId: game.id, commandId, connected }); }
+      try { await confirmRoomCommand(updates, session, await sendPokerCommand(session, commandId, command), { gameId: "texas-holdem", matchId: game.id, commandId, connected }); }
       catch (error) { try { setRoom(await getRoom(session)); } catch { /* Connection banner handles recovery. */ } throw error; }
     });
   }
@@ -70,9 +65,9 @@ export function PokerTable({ updates, room, session, busy, error, connectionStat
     {!connected && <p role="status" className="mx-auto w-full max-w-3xl shrink-0 rounded-lg bg-[#e3c78d] px-3 py-1.5 text-xs text-[#332c1d]">{connectionState === "connecting" ? "正在重连…" : "连接中断，正在恢复…"}超时自动过牌或弃牌。</p>}
     {error && <p role="alert" className="mx-auto w-full max-w-3xl shrink-0 break-words rounded-lg bg-[#f5d4bc] px-3 py-2 text-xs text-[#842f21]">{error}</p>}
     {!game ? <div className="mx-auto mt-4 w-full max-w-3xl pb-6"><PokerLobby room={room} host={host} busy={busy || !connected} onSettings={settings} onStart={handleStart} onShuffle={() => runBusy(async () => setRoom(await shuffleRoomMembers(session, room.revision)))} /></div> : <>
-      <PokerPlayfield room={room} game={game} viewerId={session.playerId} stageRef={stage} points={points} remaining={remaining} skin={skin} onResults={() => { setSelectedHand(game.handNumber); setResults(true); }} controls={game.phase.kind === "betting" ? <PokerTurnControls key={`${game.id}:${game.handNumber}:${game.phase.street}:${snapshotEpoch}:${connected}`} game={game} busy={busy} connected={connected} onAction={action} /> : null} />
+      <PokerPlayfield members={room.members} game={game} viewerId={session.playerId} stageRef={stage} skin={skin} onResults={() => { setSelectedHand(game.handNumber); setResults(true); }} controls={game.phase.kind === "betting" ? <PokerTurnControls key={`${game.id}:${game.handNumber}:${game.phase.street}:${snapshotEpoch}:${connected}`} game={game} busy={busy} connected={connected} onAction={action} /> : null} />
       <footer className="mx-auto w-full max-w-2xl shrink-0 space-y-1.5 px-2 pt-1.5">
-        <div className="flex min-h-5 items-center justify-between gap-2 text-caption text-[#b9cdbb]"><p className="min-w-0 truncate" aria-live="polite">{game.phase.kind === "betting" ? acting ? "轮到你行动" : `等待 ${actorName} 行动` : finished ? "本局结算已完成" : `${remaining} 秒后自动发下一手`}</p><span className="shrink-0 tabular-nums" aria-label="剩余行动时间">{game.phase.kind === "betting" ? `${remaining} 秒` : ""}</span></div>
+        <div className="flex min-h-5 items-center justify-between gap-2 text-caption text-[#b9cdbb]"><p className="min-w-0 truncate" aria-live="polite">{game.phase.kind === "betting" ? acting ? "轮到你行动" : `等待 ${actorName} 行动` : finished ? "本局结算已完成" : <><DeadlineText deadline={game.deadline}/>后自动发下一手</>}</p><span className="shrink-0 tabular-nums" aria-label="剩余行动时间">{game.phase.kind === "betting" ? <DeadlineText deadline={game.deadline}/> : ""}</span></div>
         {game.phase.kind === "betting" ? null
           : <div className="flex min-h-12 items-center flex-wrap justify-center gap-2"><Button variant="outline" className="text-[#20372a]" onClick={() => { setSelectedHand(game.handNumber); setResults(true); }}>查看摊牌</Button>{game.canShowCards && <Button disabled={busy || !connected} variant="outline" className="text-[#20372a]" onClick={() => void action({ type: "show-cards" })}>公开底牌</Button>}{host ? <Button className="min-h-12 min-w-0 rounded-full bg-[#d8b979] font-semibold text-[#322719] hover:bg-[#ecd298]" disabled={busy || !connected} onClick={() => void (finished ? onReturnToLobby() : action({ type: "next-hand" }))}>{finished ? "返回大厅再来一局" : "发下一手"}</Button> : <p className="text-xs text-[#b9cdbb]">{finished ? "等待房主再来一局" : "即将开始下一手"}</p>}</div>}
       </footer>

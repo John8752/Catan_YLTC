@@ -39,9 +39,13 @@ export function createPokerAudio(makeContext = (): AudioContext | null => {
   const sources = new Set<AudioBufferSourceNode>(), buffers = new Map<PokerSound, AudioBuffer>();
   function stop() { for (const source of sources) { try { source.stop(); source.disconnect(); } catch { /* Already ended. */ } } sources.clear(); }
   return {
-    unlock() {
-      if (muted || disposed) return;
-      try { if (!context || context.state === "closed") { context = makeContext(); buffers.clear(); } if (context && context.state !== "running") void context.resume().catch(() => {}); } catch { /* Optional audio cannot block commands. */ }
+    async unlock() {
+      if (muted || disposed) return false;
+      try {
+        if (!context || context.state === "closed") { context = makeContext(); buffers.clear(); }
+        if (context && context.state !== "running") await context.resume();
+        return !disposed && !muted && context?.state === "running";
+      } catch { return false; }
     },
     play(kind: PokerSound, delay = 0) {
       if (muted || disposed || context?.state !== "running" || document.visibilityState !== "visible" || sources.size >= 16) return;

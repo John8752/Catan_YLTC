@@ -37,9 +37,9 @@ export function PokerActions({ game, busy, onAction }: { game: PokerView; busy: 
           <p className="text-xs text-[#adc3b0]">再投入 {valid ? Math.max(0, amount - (game.players.find((p) => p.id === game.you.id)?.streetBet ?? 0)) : "—"} · 本轮总额 {legal.minRaiseTo}–{legal.maxRaiseTo}</p>
         </PopoverContent>
       </Popover>}
-      {legal.check ? <Button className="pointer-events-auto absolute bottom-9 right-[3%] min-h-14 w-[calc(50%-72px)] max-w-28 rounded-full bg-[#439c87] font-semibold text-white shadow-md hover:bg-[#56b59e]" disabled={busy} onClick={() => void onAction({ type: "check" })}>过牌</Button>
+      {legal.check ? <Button className="pointer-events-auto absolute bottom-9 right-[3%] min-h-14 w-[calc(50%-72px)] max-w-28 rounded-full bg-[#439c87] font-semibold text-white shadow-md hover:bg-[#56b59e]" disabled={busy} data-coach="check" onClick={() => void onAction({ type: "check" })}>过牌</Button>
         : allInCall ? <Button className="pointer-events-auto absolute bottom-9 right-[3%] min-h-14 w-[calc(50%-72px)] max-w-28 rounded-full bg-[#278abe] font-semibold text-white shadow-md hover:bg-[#40a0d1]" disabled={busy || !legal.allIn} onClick={() => void onAction({ type: "all-in" })}>全下 {legal.call}</Button>
-        : <Button className="pointer-events-auto absolute bottom-9 right-[3%] min-h-14 w-[calc(50%-72px)] max-w-28 rounded-full bg-[#278abe] font-semibold text-white shadow-md hover:bg-[#40a0d1]" disabled={busy || legal.call === null} onClick={() => void onAction({ type: "call" })}>跟注 {legal.call ?? 0}</Button>}
+        : <Button className="pointer-events-auto absolute bottom-9 right-[3%] min-h-14 w-[calc(50%-72px)] max-w-28 rounded-full bg-[#278abe] font-semibold text-white shadow-md hover:bg-[#40a0d1]" disabled={busy || legal.call === null} data-coach="call" onClick={() => void onAction({ type: "call" })}>跟注 {legal.call ?? 0}</Button>}
     </div>
   </section>;
 }

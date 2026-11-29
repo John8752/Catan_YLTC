@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useGameSounds } from "./use-game-sounds.js";
 
-const audio = vi.hoisted(() => ({ play: vi.fn(), unlock: vi.fn(), setMuted: vi.fn(), dispose: vi.fn() }));
+const audio = vi.hoisted(() => ({ play: vi.fn(), unlock: vi.fn(async () => true), setMuted: vi.fn(), dispose: vi.fn() }));
 vi.mock("./game-audio.js", () => ({ createGameAudio: () => audio }));
 const base = createBaseGame({ id: "audio", seed: 42, players: [
   { id: "p1", name: "甲", color: "terracotta" }, { id: "p2", name: "乙", color: "ocean" },
@@ -15,43 +15,43 @@ const view = (revision: number, step: Extract<GameState["phase"], { kind: "turn"
 }, "p1", roll ? [{ revision, event: { type: "dice_rolled", playerId: player, dice: [3, 4] } }] : []);
 afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
 
-it("plays distinct cues once, without a second turn cue after rolling or mandatory resolutions", () => {
-  const { rerender } = renderHook(({ game }) => useGameSounds(game, 1, true), { initialProps: { game: view(1, "action", "p2") } });
+async function gesture() {
+  await act(async () => { fireEvent.pointerUp(document); });
+}
+
+it("plays for the first current decision and each distinct action, including mandatory steps", async () => {
+  const { rerender } = renderHook(({ game }) => useGameSounds(game, 1, true), { initialProps: { game: view(1, "roll") } });
   expect(audio.play).not.toHaveBeenCalled();
-  rerender({ game: view(2, "roll") });
-  rerender({ game: view(2, "roll") });
-  rerender({ game: view(3, "action", "p1", 1, true) });
-  rerender({ game: view(3, "action", "p1", 1, true) });
-  rerender({ game: view(4, "robber") });
-  rerender({ game: view(5, "action") });
-  expect(audio.play.mock.calls).toEqual([["your-turn"], ["dice-roll"]]);
-  rerender({ game: view(6, "action", "p2", 2, true) });
-  expect(audio.play.mock.calls.at(-1)).toEqual(["dice-roll"]);
+  await gesture();
+  rerender({ game: view(1, "roll") });
+  const rolled = view(2, "action", "p1", 1, true);
+  rerender({ game: rolled }); rerender({ game: rolled });
+  rerender({ game: view(3, "robber") });
+  expect(audio.play.mock.calls).toEqual([["your-turn"], ["dice-roll"], ["your-turn"], ["your-turn"]]);
 });
 
-it("suppresses initial, disconnected, reconnect and stale snapshots, then accepts new live turns", () => {
+it("reconnect plays only the current unheard decision and skips stale updates", async () => {
   const { rerender } = renderHook(({ game, epoch, live }) => useGameSounds(game, epoch, live), {
-    initialProps: { game: view(1, "action", "p1", 1, true), epoch: 1, live: true },
+    initialProps: { game: view(1, "roll"), epoch: 1, live: true },
   });
+  await gesture();
   rerender({ game: view(2, "roll", "p1", 2), epoch: 1, live: false });
-  rerender({ game: view(3, "action", "p1", 2, true), epoch: 2, live: true });
-  rerender({ game: view(1, "action", "p1", 1, true), epoch: 2, live: true });
-  rerender({ game: view(4, "action", "p1", 2), epoch: 2, live: true });
-  expect(audio.play).not.toHaveBeenCalled();
-  rerender({ game: view(5, "roll", "p1", 3), epoch: 2, live: true });
+  rerender({ game: view(2, "roll", "p1", 2), epoch: 1, live: true });
   expect(audio.play.mock.calls).toEqual([["your-turn"]]);
+  rerender({ game: view(3, "action", "p1", 2, true), epoch: 2, live: true });
+  rerender({ game: view(2, "roll", "p1", 2), epoch: 2, live: true });
+  expect(audio.play.mock.calls).toEqual([["your-turn"], ["your-turn"]]);
 });
 
-it("chimes once per setup opportunity and for paired actions, with quiet seat-change baselines", () => {
+it("sounds for both setup placements of one seat and a paired turn", async () => {
   const initial = projectGameForPlayer(base, "p2");
   const { rerender } = renderHook(({ game }: { game: GameView }) => useGameSounds(game, 1, true), { initialProps: { game: initial } });
-  const setup = projectGameForPlayer({ ...base, revision: 2 }, "p1");
-  // Seat changes establish a quiet baseline.
-  rerender({ game: setup });
+  await gesture();
+  rerender({ game: projectGameForPlayer(base, "p1") });
   if (base.phase.kind !== "setup") throw new Error("Expected setup");
-  rerender({ game: projectGameForPlayer({ ...base, revision: 3, phase: { ...base.phase, placementIndex: 3 } }, "p1") });
-  rerender({ game: view(4, "paired-action") });
-  expect(audio.play.mock.calls).toEqual([["your-turn"], ["your-turn"]]);
+  rerender({ game: projectGameForPlayer({ ...base, revision: 2, phase: { ...base.phase, step: "road", settlementVertexId: "v1" } }, "p1") });
+  rerender({ game: view(3, "paired-action") });
+  expect(audio.play.mock.calls).toEqual([["your-turn"], ["your-turn"], ["your-turn"]]);
 });
 
 it("unlocks during gestures, remembers mute, and cleans up listeners on unmount", () => {

@@ -31,9 +31,7 @@ export function describeAction(interaction: GameInteractionView): ActionPrompt |
   }
 }
 
-/** A current-request effect, not a historical reward. Its id spans snapshots of
- * one opportunity (including roll -> action and settlement -> road), so clients
- * can notify once without reconstructing turns or comparing private hands. */
+/** A current-request effect, not a historical reward. Its id stays stable while the same decision is pending. */
 export function projectActionAttention(
   state: GameState,
   viewerId: string,
@@ -44,20 +42,21 @@ export function projectActionAttention(
   if (prompt === null || state.phase.kind === "finished") return [];
   let opportunity: string;
   if (state.phase.kind === "setup") {
-    opportunity = `setup:${state.phase.placementIndex}`;
+    opportunity = `setup:${state.phase.placementIndex}:${state.phase.step}`;
   } else if (interaction.kind === "trade-response") {
+    if (state.openTrade?.responses.some(response => response.playerId === viewerId)) return [];
     opportunity = `trade:${interaction.offerId}`;
   } else {
-    const turn = `turn:${state.phase.turnNumber}:${state.phase.activePlayerId}`;
-    if (interaction.kind === "discard") opportunity = `${turn}:discard`;
-    else if (interaction.kind === "robber" || interaction.kind === "free-road") {
-      const trigger = records.findLast((record) => record.event.type === "development_card_played"
-        && record.event.playerId === viewerId
-        && record.event.cardType === (interaction.kind === "robber" ? "knight" : "road-building"));
-      opportunity = `${turn}:${interaction.kind}:${trigger?.revision ?? 0}`;
-    } else opportunity = turn;
+    const turn = `turn:${state.phase.turnNumber}:${state.phase.activePlayerId}:${interaction.kind}`;
+    // A knight can interrupt the roll or the action phase. Once the robber
+    // moves, the resumed decision is distinct from the one before the knight.
+    const transition = records.findLast(({ event }) => event.type === "turn_ended" || event.type === "setup_completed"
+      || ("playerId" in event && event.playerId === viewerId && (
+        event.type === "dice_rolled" || event.type === "robber_moved" || event.type === "free_road_built"
+        || (event.type === "development_card_played" && (event.cardType === "knight" || event.cardType === "road-building"))
+      )));
+    opportunity = `${turn}:${transition?.revision ?? 0}`;
+    if (interaction.kind === "free-road") opportunity += `:${state.freeRoadsRemaining}`;
   }
-  const sound = ["setup-settlement", "setup-road", "turn-roll", "turn-action"].includes(interaction.kind)
-    ? { sound: "your-turn" as const } : {};
-  return [{ ...prompt, ...sound, kind: "action-attention", id: `attention:${viewerId}:${opportunity}`, revision: state.revision }];
+  return [{ ...prompt, sound: "your-turn", kind: "action-attention", id: `attention:${viewerId}:${opportunity}`, revision: state.revision }];
 }

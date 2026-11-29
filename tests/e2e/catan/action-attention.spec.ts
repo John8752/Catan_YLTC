@@ -128,7 +128,7 @@ for (const { name, width, height, options } of [...primaryPhoneCases, ...([
   });
 }
 
-test("mandatory actions, paired actions and incoming trades have distinct prompts without replay on reload", async ({ browser }) => {
+test("mandatory actions, paired actions and incoming trades have distinct prompts including the current task on reload", async ({ browser }) => {
   const run = await openScenario(browser, 390, 844, "reduce");
   const { page } = run;
   try {
@@ -159,7 +159,7 @@ test("mandatory actions, paired actions and incoming trades have distinct prompt
     await expect(page.locator('[data-action-notice]')).toHaveText("收到一份交易报价");
     await page.reload();
     await expect(page.locator('[data-action-attention="trade"]')).toHaveCount(1);
-    await expect(page.locator('[data-action-notice]')).toHaveCount(0);
+    await expect(page.locator('[data-action-notice]')).toHaveText("收到一份交易报价");
     expect(run.errors).toEqual([]);
   } finally { await run.context.close(); }
 });

@@ -48,15 +48,16 @@ export function createGameAudio(createContext = (): AudioContext | null => {
   };
   return {
     // Called synchronously inside a user gesture, including lobby interactions.
-    unlock() {
-      if (muted) return;
+    async unlock() {
+      if (muted) return false;
       try {
         if (context === null || context.state === "closed") {
           context = createContext();
           buffers.clear();
         }
-        if (context && context.state !== "running") void context.resume().catch(() => undefined);
-      } catch { /* Audio is optional, including on plain HTTP and unsupported browsers. */ }
+        if (context && context.state !== "running") await context.resume();
+        return context?.state === "running";
+      } catch { return false; }
     },
     play(sound: GameSound) {
       // Never queue sounds while locked; unlocking later must not replay old turns.

@@ -65,7 +65,7 @@ for (const count of [4, 6] as const) {
         const end = page.getByRole("button", { name: "结束回合", exact: true });
         await expect(end).toBeVisible();
         await expect(end).toBeInViewport({ ratio: 1 });
-        await expect.poll(() => sounds(page)).toEqual([85, 65]);
+        await expect.poll(() => sounds(page)).toEqual([85, 65, 85]);
         run.push(room());
         await expect(page.getByRole("button", { name: "结束回合", exact: true })).toBeEnabled();
         const metrics = await measure(page);
@@ -77,9 +77,9 @@ for (const count of [4, 6] as const) {
         await end.click();
         await expect.poll(() => submitted).toEqual(["RollDice", "EndTurn"]);
         await expect(end).toBeHidden();
-        expect(await sounds(page)).toEqual([85, 65]);
+        expect(await sounds(page)).toEqual([85, 65, 85]);
 
-        // Muted events are consumed and never replay when sound is re-enabled.
+        // Restoring sound announces only the action still pending.
         await clickGameTool(page, "关闭游戏音效");
         await closeGameMenu(page);
         state = { ...state, revision: state.revision + 1, phase: { kind: "turn", activePlayerId: "p1", step: "roll", turnNumber: 3 } };
@@ -88,7 +88,7 @@ for (const count of [4, 6] as const) {
         await expect(end).toBeVisible();
         await clickGameTool(page, "开启游戏音效");
         await closeGameMenu(page);
-        expect(await sounds(page)).toEqual([85, 65]);
+        await expect.poll(() => sounds(page)).toEqual([85, 65, 85, 85]);
         expect(run.errors).toEqual([]);
       } finally { await run.context.close(); }
     });

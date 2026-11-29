@@ -23,7 +23,8 @@ it("shows a live prompt once for 1.5 seconds, without resetting on duplicate sna
   act(() => vi.advanceTimersByTime(1_000));
   rerender({ game: view(2, "roll") });
   rerender({ game: view(3, "action") });
-  act(() => vi.advanceTimersByTime(ATTENTION_DURATION_MS - 1_000));
+  expect(result.current?.id).toContain("turn-action");
+  act(() => vi.advanceTimersByTime(ATTENTION_DURATION_MS));
   expect(result.current).toBeNull();
   rerender({ game: view(4, "action") });
   expect(result.current).toBeNull();
@@ -31,19 +32,18 @@ it("shows a live prompt once for 1.5 seconds, without resetting on duplicate sna
   expect(result.current?.notice).toBe("轮到你了");
 });
 
-it("suppresses initial and reconnect snapshots and stale deliveries", () => {
+it("shows the current decision on entry and reconnect without reverting on stale delivery", () => {
   vi.useFakeTimers();
   const { result, rerender } = renderHook(({ game, epoch, live }) => useActionAttention(game, epoch, live), {
     initialProps: { game: view(1, "roll"), epoch: 1, live: true },
   });
-  expect(result.current).toBeNull();
+  expect(result.current?.id).toContain("turn:1:");
   rerender({ game: view(2, "action", "p2"), epoch: 1, live: false });
+  expect(result.current).toBeNull();
   rerender({ game: view(3, "roll", "p1", 2), epoch: 2, live: true });
-  expect(result.current).toBeNull();
+  expect(result.current?.id).toContain("turn:2:");
   rerender({ game: view(1, "roll"), epoch: 2, live: true });
-  expect(result.current).toBeNull();
-  rerender({ game: view(4, "action", "p1", 2), epoch: 2, live: true });
-  expect(result.current).toBeNull();
+  expect(result.current?.id).toContain("turn:2:");
 });
 
 it("cancels resolved notices immediately and distinguishes robber duty from a turn", () => {
@@ -52,7 +52,7 @@ it("cancels resolved notices immediately and distinguishes robber duty from a tu
   rerender({ game: view(2, "robber") });
   expect(result.current?.notice).toBe("请移动强盗");
   rerender({ game: view(3, "action") });
-  expect(result.current).toBeNull();
+  expect(result.current?.id).toContain("turn-action");
   rerender({ game: view(4, "free-road") });
   expect(result.current?.notice).toBe("请放置免费道路");
   rerender({ game: view(5, "action", "p2") });

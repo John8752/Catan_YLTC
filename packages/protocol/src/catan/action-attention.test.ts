@@ -13,20 +13,20 @@ const turn = (step: Extract<GameState["phase"], { kind: "turn" }>["step"], activ
 });
 const attention = (state: GameState, viewer = "p1") => projectGameForPlayer(state, viewer).effects.find((effect) => effect.kind === "action-attention");
 
-it("notifies one opportunity across roll, actions and repeated snapshots", () => {
+it("distinguishes rolling from choosing an action and deduplicates unrelated revisions", () => {
   const roll = attention(turn("roll"));
   expect(roll?.title).toBe("轮到你了 · 请掷骰子");
-  expect(attention(turn("action"))?.id).toBe(roll?.id);
-  expect(attention({ ...turn("action"), revision: 15 })?.id).toBe(roll?.id);
+  expect(attention(turn("action"))?.id).not.toBe(roll?.id);
+  expect(attention({ ...turn("action"), revision: 15 })?.id).toBe(attention(turn("action"))?.id);
   expect(attention(turn("action"), "p2")).toBeUndefined();
   expect(attention(turn("paired-action", "p4"), "p4")?.notice).toContain("搭档行动");
 });
 
-it("keeps settlement and road together but distinguishes consecutive setup placements", () => {
+it("gives the same seat a fresh decision for its road and its next placement", () => {
   if (base.phase.kind !== "setup") throw new Error("Expected setup");
   expect(attention(base)?.title).toContain("定居点");
   const road = { ...base, phase: { ...base.phase, step: "road" as const, settlementVertexId: "v1" } };
-  expect(attention(road)?.id).toBe(attention(base)?.id);
+  expect(attention(road)?.id).not.toBe(attention(base)?.id);
   expect(attention(road)?.title).toContain("道路");
   const otherPlacement = { ...base, phase: { ...base.phase, placementIndex: 9 } };
   expect(attention(otherPlacement)?.id).not.toBe(attention(base)?.id);
@@ -34,7 +34,7 @@ it("keeps settlement and road together but distinguishes consecutive setup place
 
 it("highlights mandatory discard for an inactive seat and stops after their response", () => {
   const state = { ...turn("discard"), pendingDiscards: [{ playerId: "p2", count: 4 }] };
-  expect(attention(state, "p2")).toMatchObject({ tone: "required", notice: "请弃掉 4 张资源" });
+  expect(attention(state, "p2")).toMatchObject({ tone: "required", sound: "your-turn", notice: "请弃掉 4 张资源" });
   expect(attention(state)).toBeUndefined();
   expect(attention({ ...state, pendingDiscards: [] }, "p2")).toBeUndefined();
   expect(attention(turn("robber"))?.notice).toBe("请移动强盗");
@@ -45,8 +45,17 @@ it("uses mild trade copy and never calls an incoming offer your turn", () => {
   const state: GameState = { ...turn("action"), openTrade: {
     offerId: "offer1", proposerId: "p1", give: resourceAmounts({ brick: 1 }), receive: resourceAmounts({ wool: 1 }), responses: [],
   } };
-  expect(attention(state, "p2")).toMatchObject({ tone: "trade", notice: "收到一份交易报价" });
+  expect(attention(state, "p2")).toMatchObject({ tone: "trade", sound: "your-turn", notice: "收到一份交易报价" });
   expect(attention(state, "p2")?.title).not.toContain("轮到你");
   expect(attention({ ...state, phase: { kind: "finished", winnerId: "p1" } })).toBeUndefined();
   expect(describeAction(projectGameForPlayer(turn("action"), "p2").interaction)).toBeNull();
+});
+
+it("distinguishes successive free roads and a resumed action after a robber move", () => {
+  expect(attention({ ...turn("free-road"), freeRoadsRemaining: 2 })?.id).not.toBe(attention({ ...turn("free-road"), freeRoadsRemaining: 1 })?.id);
+  const action = turn("action");
+  const after = projectGameForPlayer(action, "p1", [{ revision: 8, event: {
+    type: "robber_moved", playerId: "p1", fromHexId: "a", hexId: "b", victimId: null, stolenResource: null,
+  } }]).effects.find(effect => effect.kind === "action-attention");
+  expect(after?.id).not.toBe(attention(action)?.id);
 });

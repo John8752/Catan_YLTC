@@ -13,9 +13,10 @@ export function useActionAttention(game: GameView | null, snapshotEpoch: number,
     const previous = baseline.current;
     if (identity !== previous.game || snapshotEpoch !== previous.epoch || !live) {
       const seen = identity === previous.game ? previous.seen : new Set<string>();
-      if (current) seen.add(current.id);
+      const notify = live && current && !seen.has(current.id);
+      if (notify) seen.add(current.id);
       baseline.current = { game: identity, epoch: snapshotEpoch, revision: game?.revision ?? 0, seen };
-      setNotice(null);
+      setNotice(notify ? current : null);
       return;
     }
     if (game === null || game.revision < previous.revision) return;

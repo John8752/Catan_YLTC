@@ -17,7 +17,7 @@ it("marks only the viewer's turn opportunities for the chime", () => {
   for (const step of ["roll", "action", "robber", "free-road", "discard"] as const) {
     const state = { ...base, phase: { kind: "turn" as const, step, turnNumber: 1, activePlayerId: "p1" } };
     const sounds = (viewer: string) => projectGameForPlayer(state, viewer).effects.filter((e) => e.kind === "action-attention" && e.sound);
-    expect(sounds("p1")).toHaveLength(step === "roll" || step === "action" ? 1 : 0);
+    expect(sounds("p1")).toHaveLength(step === "discard" ? 0 : 1);
     expect(sounds("p2")).toEqual([]);
   }
 });

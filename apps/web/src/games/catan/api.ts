@@ -37,19 +37,29 @@ export async function submitGameCommand(
   expectedRevision: number,
   command: GameCommand,
   matchId?: string,
+  commandId = randomId(),
 ): Promise<GameCommandReply> {
-  return request<GameCommandReply>(`/api/rooms/${encodeURIComponent(session.roomId)}/commands`, {
+  const reply = await request<GameCommandReply>(`/api/rooms/${encodeURIComponent(session.roomId)}/commands`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       seatToken: session.seatToken,
-      commandId: randomId(),
+      commandId,
       responseMode: "ack",
       expectedRevision,
       matchId,
       command,
     }),
   });
+  if (reply.commandId !== commandId) throw new Error("操作确认与本次提交不匹配");
+  if ("room" in reply) {
+    if (reply.room.id !== session.roomId || reply.room.game?.you.id !== session.playerId
+      || (matchId !== undefined && reply.room.game.id !== matchId)) throw new Error("操作确认的对局或座位不匹配");
+  } else if (reply.roomId !== session.roomId || (matchId !== undefined && reply.matchId !== matchId)
+    || !Number.isSafeInteger(reply.roomRevision) || !Number.isSafeInteger(reply.gameRevision) || reply.gameRevision < expectedRevision) {
+    throw new Error("操作确认的对局或版本不匹配");
+  }
+  return reply;
 }
 
 export async function requestAiCommentary(

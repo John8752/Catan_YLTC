@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { PlayerColor } from "@catan/game-core/primitives";
 import type { AnyRoomView } from "@catan/protocol/platform";
 import type { GameCommand, RoomSettingsInput, RoomView } from "@catan/protocol/catan";
+import { useCommandId } from "../../hooks/use-command-id.js";
 import { useRoomHistory } from "./use-room-history.js";
 import { getCatanSync } from "./room-sync.js";
 import type { RoomUpdates } from "../../room-updates.js";
@@ -53,6 +54,7 @@ interface Props {
 export function CatanTable({ room, session, updates, busy, error, connectionState, snapshotEpoch, accountControl, compactAccountControl, setRoom, runBusy, handleStart, handleLeave, handleDisband, onReturnToLobby }: Props) {
   const bankInSidebar = useMediaQuery("(min-width: 1024px)");
   const [boardInfoHost, setBoardInfoHost] = useState<HTMLDivElement | null>(null);
+  const idFor = useCommandId(session.playerId);
   const sync = getCatanSync(updates);
   const historyControls = useRoomHistory(session, room, sync);
   const [buildMode, setBuildMode] = useState<"road" | "settlement" | "city" | null>(null);
@@ -129,7 +131,8 @@ export function CatanTable({ room, session, updates, busy, error, connectionStat
     if (session === null || submittedGame === null || submittedGame === undefined) return;
     await runBusy(async () => {
       try {
-        const response = await submitGameCommand(session, submittedGame.revision, command, submittedGame.id);
+        const response = await submitGameCommand(session, submittedGame.revision, command, submittedGame.id,
+          idFor({ matchId: submittedGame.id, revision: submittedGame.revision, command }));
         await sync.confirm(response, session, (after) => getRoom(session, after), connectionState === "live");
       } catch (caught) {
         if (isStaleStateError(caught)) {
@@ -139,7 +142,8 @@ export function CatanTable({ room, session, updates, busy, error, connectionStat
             latestRoom.game !== null &&
             canRetryStaleTradeCommand(command, submittedGame, latestRoom.game, session.playerId)
           ) {
-            const response = await submitGameCommand(session, latestRoom.game.revision, command, latestRoom.game.id);
+            const response = await submitGameCommand(session, latestRoom.game.revision, command, latestRoom.game.id,
+              idFor({ matchId: latestRoom.game.id, revision: latestRoom.game.revision, command }));
             await sync.confirm(response, session, (after) => getRoom(session, after), connectionState === "live");
             return;
           }

@@ -46,21 +46,23 @@ export class CatanRoomSync implements RoomUpdatePolicy {
   async confirm(reply: GameCommandReply, session: PlayerSession, read: (afterRevision?: number) => Promise<AnyRoomView>, connected: boolean): Promise<void> {
     if (!this.belongsTo(session)) throw new RoomSessionChangedError();
     if ("room" in reply) { this.updates.accept(reply.room, session); return; } // Older server during deployment.
+    if (reply.matchId && this.current && this.current.matchId !== reply.matchId) throw new RoomSessionChangedError();
     if (reply.roomId !== session.roomId) throw new Error("操作确认的房间不匹配");
     if (this.hasRevision(reply)) return; // Push often arrives before the HTTP acknowledgement.
     if (connected) {
       await new Promise<void>((resolve) => {
         const finish = () => { clearTimeout(timer); unsubscribe(); resolve(); };
-        const changed = () => { if (!this.belongsTo(session) || this.hasRevision(reply)) finish(); };
+        const changed = () => { if (!this.belongsTo(session) || (reply.matchId && this.current?.matchId !== reply.matchId) || this.hasRevision(reply)) finish(); };
         const timer = setTimeout(finish, ROOM_SNAPSHOT_WAIT_MS);
         const unsubscribe = this.updates.subscribe(changed);
       });
     }
-    if (!this.belongsTo(session)) throw new RoomSessionChangedError();
+    if (!this.belongsTo(session) || (reply.matchId && this.current && this.current.matchId !== reply.matchId)) throw new RoomSessionChangedError();
     if (this.hasRevision(reply)) return;
     // A missing push must not strand the UI, or cause an already accepted command to be sent twice.
     const snapshot = await read(this.current?.game?.revision);
     if (!this.belongsTo(session)) throw new RoomSessionChangedError();
+    if ((reply.matchId && snapshot.matchId !== reply.matchId) || (reply.matchId && this.current && this.current.matchId !== reply.matchId)) throw new RoomSessionChangedError();
     this.updates.accept(snapshot, session);
     if (!this.hasRevision(reply)) throw new Error("操作已提交，正在等待最新状态，请稍后刷新");
   }

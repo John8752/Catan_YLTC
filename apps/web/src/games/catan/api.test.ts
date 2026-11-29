@@ -60,7 +60,15 @@ it("requests AI commentary through the server without exposing provider credenti
 it("requests compact acknowledgements and only uploads the command", async () => {
   const fetch = vi.fn(async () => new Response(JSON.stringify({ commandId: "id", roomId: "BAB434", roomRevision: 8, gameRevision: 8 })));
   vi.stubGlobal("fetch", fetch);
-  await submitGameCommand(session, 7, { type: "EndTurn" });
+  await submitGameCommand(session, 7, { type: "EndTurn" }, undefined, "id");
   const body = JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body));
   expect(body).toEqual({ seatToken: "seat", expectedRevision: 7, commandId: expect.any(String), responseMode: "ack", command: { type: "EndTurn" } });
+});
+
+it("rejects a receipt for a different submission, match or revision", async () => {
+  for (const wrong of [{ commandId: "other" }, { matchId: "old" }, { gameRevision: 2 }]) {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ roomId: session.roomId,
+      matchId: "m", commandId: "retry", gameRevision: 8, roomRevision: 9, ...wrong }))));
+    await expect(submitGameCommand(session, 7, { type: "EndTurn" }, "m", "retry")).rejects.toThrow("操作确认");
+  }
 });

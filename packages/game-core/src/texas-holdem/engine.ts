@@ -3,7 +3,7 @@ import { POKER_PLAYER_LIMITS } from "./types.js";
 import { collectPokerBets, settleHand } from "./settlement.js";
 import { requirePoker, validatePokerSettings, type Card, type PokerSettings, type PokerState, type PokerAction, type PokerLegalActions, type Street } from "./types.js";
 
-function copy(s: PokerState): PokerState { return { ...s, history: [...s.history], events: [], settings: { ...s.settings }, players: s.players.map((p) => ({ ...p, hole: [...p.hole] })), deck: [...s.deck], board: [...s.board] }; }
+function copy(s: PokerState): PokerState { return { ...s, events: [], settings: { ...s.settings }, players: s.players.map((p) => ({ ...p, hole: [...p.hole] })), deck: [...s.deck], board: [...s.board] }; }
 function nextSeat(s: PokerState, from: number, predicate: (p: PokerState["players"][number]) => boolean): number {
   for (let n = 1; n <= s.players.length; n++) { const i = (from + n) % s.players.length; if (predicate(s.players[i]!)) return i; }
   throw Error("No eligible seat");

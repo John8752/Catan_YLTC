@@ -1,9 +1,9 @@
 /** Transport value helpers. Game modules choose their own fields and keys. */
 export interface EntityDelta<T> { readonly remove: readonly string[]; readonly upsert: readonly T[]; readonly order?: readonly string[] }
 export const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
-export function changedFields<T extends object>(before: T, after: T): Partial<T> {
+export function changedFields<T extends object>(before: T, after: T, exclude: readonly (keyof T)[] = []): Partial<T> {
   const result: Partial<T> = {};
-  for (const key of Object.keys(after) as (keyof T)[]) if (!sameValue(before[key], after[key])) result[key] = after[key];
+  for (const key of Object.keys(after) as (keyof T)[]) if (!exclude.includes(key) && !sameValue(before[key], after[key])) result[key] = after[key];
   return result;
 }
 export function entityDelta<T>(before: readonly T[], after: readonly T[], key: (item: T) => string): EntityDelta<T> | undefined {

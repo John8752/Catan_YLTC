@@ -19,6 +19,16 @@ export interface PokerView {
 }
 export interface PokerRoomView extends RoomBaseView { gameId: "texas-holdem"; settings: PokerSettings; game: PokerView | null }
 export interface PokerSettlementV1 { mode: PokerSettings["mode"]; completedHands: number; startingChips: number; standings: ReturnType<typeof pokerStandings> }
+// The encoder asks for at most the changed suffix. JSON snapshots and direct
+// callers still receive their own complete, independently mutable history.
+interface HistoryReader {
+  length: number;
+  from: (index: number) => PokerView["history"];
+}
+const readers = new WeakMap<PokerView, HistoryReader>();
+export function pokerHistoryReader(view: PokerView): HistoryReader {
+  return readers.get(view) ?? { length: view.history.length, from: index => view.history.slice(index) };
+}
 export function projectPoker(s: PokerState, viewerId: string, deadline: PokerDeadline | null = null): PokerView {
   const own = s.players.find((p) => p.id === viewerId);
   let handName: string | null = null;
@@ -29,7 +39,13 @@ export function projectPoker(s: PokerState, viewerId: string, deadline: PokerDea
   // Whitelist the wire shape. Never spread core state or a core player into a projection.
   const revealed = new Set(s.result?.shown.map((p) => p.playerId) ?? []);
   if (s.result?.voluntaryShow) revealed.add(s.result.voluntaryShow.playerId);
-  return { canShowCards: canShowPokerCards(s, viewerId), history: s.history.map((h) => ({ handNumber: h.handNumber, board: [...h.board], result: copyHandResult(h.result) })), id: s.id, you: { id: viewerId, handName }, revision: s.revision, handNumber: s.handNumber, phase: { ...s.phase }, board: [...s.board],
+  const records = s.history;
+  const history: HistoryReader = { length: records.length, from: index => records.slice(index).map(h => ({
+    handNumber: h.handNumber, board: [...h.board], result: copyHandResult(h.result),
+  })) };
+  let fullHistory: PokerView["history"] | undefined;
+  const view: PokerView = { canShowCards: canShowPokerCards(s, viewerId),
+    get history() { return fullHistory ??= history.from(0); }, id: s.id, you: { id: viewerId, handName }, revision: s.revision, handNumber: s.handNumber, phase: { ...s.phase }, board: [...s.board],
     players: s.players.map((p) => ({ id: p.id, name: p.name, chips: p.chips, hole: p.id === viewerId || revealed.has(p.id) ? [...p.hole] : null, cardCount: p.hole.length, folded: p.folded, totalBet: p.totalBet, streetBet: p.streetBet, eliminated: p.eliminatedAt !== null })),
     buttonId: s.players[s.button]!.id, smallBlindId: s.players[s.smallBlindSeat]!.id, bigBlindId: s.players[s.bigBlindSeat]!.id, smallBlind: s.smallBlind, bigBlind: s.bigBlind,
     pot: s.players.reduce((n, p) => n + p.totalBet, 0), currentBet: s.currentBet, legal: pokerLegalActions(s, viewerId), deadline,
@@ -45,6 +61,8 @@ export function projectPoker(s: PokerState, viewerId: string, deadline: PokerDea
         case "award": case "refund": return { id, kind: event.kind, playerId: event.playerId, amount: event.amount };
       }
     }) };
+  readers.set(view, history);
+  return view;
 }
 
 function copyHandResult(r: HandResult): HandResult { return { voluntaryShow: r.voluntaryShow ? { playerId: r.voluntaryShow.playerId, hole: [...r.voluntaryShow.hole] } : null, reason: r.reason, pots: r.pots.map((p) => ({ ...p, eligibleIds: [...p.eligibleIds], winnerIds: [...p.winnerIds], shares: p.shares.map((a) => ({ ...a })) })), refunds: r.refunds.map((r) => ({ ...r })), shown: r.shown.map((p) => ({ playerId: p.playerId, hole: [...p.hole], rank: { ...p.rank, cards: [...p.rank.cards] } })) }; }

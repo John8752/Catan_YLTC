@@ -1,0 +1,5 @@
+import type { BodyId } from "@catan/protocol/astrology";
+export const spaceField="w-full min-w-0 rounded-xl border border-[#b6c3de]/30 bg-[#101827] px-3 py-3 text-base text-[#f6f1e5] caret-[#eed2a1] outline-none placeholder:text-[#a9b6cf] focus-visible:border-[#eed2a1] focus-visible:ring-2 focus-visible:ring-[#eed2a1]/30 disabled:opacity-60 [color-scheme:dark]";
+export const spaceButton="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#eed2a1] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c1422] disabled:cursor-wait disabled:opacity-50 motion-reduce:transition-none";
+export const bodyColor:Record<BodyId,string>={sun:"#f3c97f",moon:"#e2e9f5",mercury:"#bfc8db",venus:"#e1c39e",mars:"#e69579",jupiter:"#d9b18c",saturn:"#d7c9a5",uranus:"#95ccd3",neptune:"#8aaee4",pluto:"#bcb0b8"};
+export const bodyTexture:Record<BodyId,string|null>={sun:"sun",moon:"moon",mercury:"mercury",venus:"venus_surface",mars:"mars",jupiter:"jupiter",saturn:"saturn",uranus:"uranus",neptune:"neptune",pluto:null};

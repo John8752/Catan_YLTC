@@ -1,5 +1,5 @@
 // Canonical ownership for local regression, inventory checks and CI.
-export const scopes = ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "tooling"];
+export const scopes = ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "astrology", "tooling"];
 export const layers = ["core", "protocol", "server", "web", "browser", "tooling"];
 /** Match the owned test directory, never a same-named worktree ancestor. */
 export function browserTestMatch(scope) {
@@ -22,9 +22,10 @@ export const unitGroups = [
   group("manila", "core", ["packages/game-core/src/manila/"]),
   group("texas-holdem", "core", ["packages/game-core/src/texas-holdem/"]),
   group("carcassonne", "core", ["packages/game-core/src/carcassonne/"]),
-  ...["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"].map((scope) => group(scope, "protocol", [`packages/protocol/src/${scope}/`])),
+  group("astrology", "core", ["packages/game-core/src/astrology/"]),
+  ...["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "astrology"].map((scope) => group(scope, "protocol", [`packages/protocol/src/${scope}/`])),
   group("platform", "server", ["apps/server/src/platform/", "apps/server/src/auth/", "apps/server/src/database/"]),
-  ...["catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"].map((scope) => group(scope, "server", [`apps/server/src/games/${scope}/`])),
+  ...["catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "astrology"].map((scope) => group(scope, "server", [`apps/server/src/games/${scope}/`])),
   group("platform", "web", ["apps/web/src/components/", "apps/web/src/lib/", "apps/web/src/hooks/", ...["auth-boundary", "player-session", "room-updates"].map((name) => `apps/web/src/${name}.test.ts`)]),
   group("catan", "web", ["apps/web/src/games/catan/", "apps/web/src/effects/"]),
   group("draw-guess", "web", ["apps/web/src/games/draw-guess/"]),
@@ -32,6 +33,7 @@ export const unitGroups = [
   group("manila", "web", ["apps/web/src/games/manila/"]),
   group("texas-holdem", "web", ["apps/web/src/games/texas-holdem/"]),
   group("carcassonne", "web", ["apps/web/src/games/carcassonne/"]),
+  group("astrology", "web", ["apps/web/src/games/astrology/"]),
   group("tooling", "tooling", ["tests/architecture/", "scripts/testing/"]),
 ];
 export const matchesPath = (file, path) => path.endsWith("/") ? file.startsWith(path) : file === path;
@@ -46,7 +48,7 @@ export function testOwner(file) {
 }
 
 const sharedWeb = ["App.tsx", "lobby-art.ts", "lobby-dispatch.tsx", "main.tsx", "styles.css", "http.ts", "api.ts", "auth-headers.ts", "room-session.ts", "room-updates.ts", "player-session.ts", "components/DisbandRoomControl.tsx", "games/room-sync.ts", "hooks/use-room-connection.ts", "hooks/use-media-query.ts"];
-const allGames = ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"];
+const allGames = ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "astrology"];
 /** No catch-all Catan bucket: an unmapped source/test must be assigned explicitly. */
 export function impact(file) {
   const owners = testOwner(file);
@@ -54,7 +56,7 @@ export function impact(file) {
     if (owners.length !== 1) throw Error(`Test must have exactly one owner: ${file}`);
     return { scopes: [owners[0].scope], layer: owners[0].layer, testOnly: true };
   }
-  if (file.startsWith("scripts/testing/") || file.startsWith("tests/architecture/") || file.startsWith(".github/") || file === "playwright.config.ts") return { scopes: ["tooling"], layer: "tooling" };
+  if (file.startsWith("scripts/testing/") || file.startsWith("tests/architecture/") || file.startsWith(".github/") || file === "playwright.config.ts" || file === "scripts/astrology-assets.py" || file === "scripts/astrology-live-smoke.mts") return { scopes: ["tooling"], layer: "tooling" };
   if (file === "tests/e2e/viewport-cases.ts") return { scopes: allGames, layer: "browser" };
   // Historical fixture paths remain explicit while Git reports their deletion.
   if (file === "tests/e2e/game-tools.ts") return { scopes: ["catan"], layer: "browser" };
@@ -66,6 +68,7 @@ export function impact(file) {
     throw Error(`Assign browser fixture ownership: ${file}`);
   }
   if (file.startsWith("apps/web/public/games/camel-up/")) return { scopes: ["camel-up"], layer: "web" };
+  if (file.startsWith("apps/web/public/games/astrology/")) return { scopes: ["astrology"], layer: "web" };
   if (file.endsWith(".md") || [".gitignore", ".gitattributes", ".editorconfig", "apps/web/.impeccable/design.json"].includes(file)) return { scopes: [], layer: null };
   // Root scripts/tool versions are test infrastructure. Dependency/lock and app build
   // configuration changes have an explicit integration impact, never an implicit fallback.
@@ -77,6 +80,7 @@ export function impact(file) {
     if (!path.startsWith("src/")) return { scopes: allGames, layer, build: true };
     const source = path.slice(4);
     if (layer === "core") {
+      if (source.startsWith("astrology/")) return { scopes: ["astrology"], layer };
       if (source.startsWith("draw-guess/")) return { scopes: ["draw-guess"], layer };
       if (source.startsWith("camel-up/")) return { scopes: ["camel-up"], layer };
       if (source.startsWith("manila/")) return { scopes: ["manila"], layer };
@@ -89,10 +93,10 @@ export function impact(file) {
     if (layer === "protocol") {
       if (source === "platform/accounts.ts") return { scopes: ["platform"], layer };
       if (source === "platform-stream.ts" || source.startsWith("platform/")) return { scopes: allGames, layer };
-      for (const scope of ["catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"]) if (source.startsWith(`${scope}/`)) return { scopes: [scope], layer };
+      for (const scope of ["catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "astrology"]) if (source.startsWith(`${scope}/`)) return { scopes: [scope], layer };
       throw Error(`Assign protocol ownership: ${file}`);
     }
-    for (const scope of ["catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"]) if (source.startsWith(`games/${scope}/`)) return { scopes: [scope], layer };
+    for (const scope of ["catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "astrology"]) if (source.startsWith(`games/${scope}/`)) return { scopes: [scope], layer };
     if (source.startsWith("games/") && source !== "games/room-sync.ts") throw Error(`Assign game ownership: ${file}`);
     if (layer === "web") {
       if (source.startsWith("effects/")) return { scopes: ["catan"], layer };

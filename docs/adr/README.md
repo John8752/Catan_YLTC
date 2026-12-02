@@ -26,3 +26,4 @@ Add a new ADR when reversing an accepted decision. Do not silently rewrite the h
 
 - [ADR-0018: Explicit game dispatch without fallbacks](./0018-exhaustive-game-capabilities.md) — accepted
 - [ADR-0019: Player-safe game deltas and command acknowledgements](./0019-game-state-deltas.md) — accepted
+- [ADR-0020: Independent solo astrology](./0020-solo-astrology.md) — accepted

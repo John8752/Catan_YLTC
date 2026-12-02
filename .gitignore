@@ -17,3 +17,6 @@ playwright-report/
 !apps/web/.impeccable/
 apps/web/.impeccable/*
 !apps/web/.impeccable/design.json
+!apps/web/src/games/astrology/.impeccable/
+apps/web/src/games/astrology/.impeccable/*
+!apps/web/src/games/astrology/.impeccable/design.json

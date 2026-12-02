@@ -45,7 +45,7 @@ systemd 的 `StateDirectory` 与 `UMask=0077` 管理权限；日志仍由 stdout
 | `TRUST_PROXY` | 不设置（默认 `127.0.0.1`） | 信任哪一跳的 `X-Forwarded-For`。**限流按客户端 IP 计数，靠这个才能拿到真实地址**；默认信任本机 Caddy，前面再加一层 CDN/LB 时才需要改 |
 | `ROOM_IDLE_TTL_MINUTES` | 不设置（默认 `60`） | 无人连接的房间闲置多久后被回收 |
 | `ROOM_CREATIONS_PER_MINUTE` | 不设置（默认 `10`） | 单 IP 每分钟建房上限 |
-| `DEEPSEEK_API_KEY` | 部署时设置 | DeepSeek 服务端密钥；不配置时游戏照常运行，AI 解说按钮会提示暂未配置 |
+| `DEEPSEEK_API_KEY` | 部署时设置 | Catan 解说与占星解读共用的 DeepSeek 服务端密钥；不配置时仍能浏览占星星盘，解读明确提示暂未配置 |
 | `DEEPSEEK_MODEL` | 不设置（默认 `deepseek-v4-flash`） | AI 解说使用的模型，可在模型升级时覆盖 |
 | `DEEPSEEK_BASE_URL` | 不设置（默认 `https://api.deepseek.com`） | DeepSeek OpenAI 兼容接口根地址 |
 | `AI_REQUESTS_PER_MINUTE` | 不设置（默认 `6`） | 每个客户端 IP 每分钟的付费 AI 解说请求上限。「大家在惦记什么」在此之上还有一层硬限制：每个座位每回合只能读一次，写在服务端，无法用变量放宽 |
@@ -508,3 +508,7 @@ sudo systemctl start catan
 ```
 
 上线前还需在 t3.micro 实测 scrypt 单次耗时和峰值内存。当前参数 N=131072/r=8/p=1，单个 hash 约占 128 MiB，服务最多同时执行一个，等待队列上限八个。注册和登录分别限流，用户名还有独立限流。以生产机结果调整前需更新密码参数升级测试和运维记录。
+
+### 占星账号档案
+
+SQLite 第 3 版迁移增加个人星盘和解读表，使用同一账号数据库、文件权限与备份流程。升级前备份数据库。回退到仅支持第 2 版的服务时，停服并恢复升级前备份后再启动旧版本。备份现在包含出生资料和解读，应按账号数据库权限保管。游客的星盘不会写入这些表。

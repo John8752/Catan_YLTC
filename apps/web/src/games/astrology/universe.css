@@ -1,0 +1,33 @@
+/* SVG engraving builds from the rim inward. Text and hit targets stay in place. */
+@keyframes dial-settle {
+  from { transform:rotate(-26deg); opacity:.48; }
+  to { transform:rotate(0); opacity:1; }
+}
+@keyframes dial-ink { from { opacity:.18; } to { opacity:1; } }
+@keyframes dial-chord { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
+@keyframes dial-arrive {
+  0% { opacity:0; r:5px; }
+  20% { opacity:.95; }
+  100% { opacity:0; r:17px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .wheel-rim { transform-origin:310px 310px; animation:dial-settle 1.2s cubic-bezier(.19,.68,.26,1) both; }
+  .wheel-houses { animation:dial-ink .85s .26s both; }
+  .wheel-aspects { stroke-dasharray:1; animation:dial-ink .55s 1.35s both, dial-chord .95s 1.35s both; }
+  .wheel-arrival { animation:dial-arrive .5s ease-out both; }
+}
+
+.star-entry-title {
+  font-family: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif;
+  font-weight: 500;
+  text-shadow: 0 2px 12px #050a12;
+}
+@keyframes star-entry-light {
+  from { opacity: .65; filter: blur(1.5px); text-shadow: 0 0 12px #f5dcac88; }
+  to { opacity: 1; filter: blur(0); text-shadow: 0 2px 12px #050a12; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .star-entry-title span { animation: star-entry-light 950ms ease-out both; }
+  .star-entry-title span + span { animation-delay: 140ms; }
+  .star-step-title { animation: star-entry-light 360ms ease-out backwards; }
+}

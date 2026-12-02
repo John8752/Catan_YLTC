@@ -23,4 +23,15 @@ export const migrations = [
   ) STRICT;
   CREATE INDEX account_matches_history ON account_matches(account_id, game_id);
   CREATE INDEX match_results_history ON match_results(game_id, finished_at DESC, match_id DESC);`,
+  `CREATE TABLE astrology_profiles (
+    account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    revision TEXT NOT NULL UNIQUE,
+    data_version INTEGER NOT NULL CHECK(data_version=1),
+    snapshot TEXT NOT NULL CHECK(json_valid(snapshot))
+  ) STRICT;
+  CREATE TABLE astrology_readings (
+    revision TEXT NOT NULL REFERENCES astrology_profiles(revision) ON DELETE CASCADE,
+    task TEXT NOT NULL, content TEXT NOT NULL CHECK(json_valid(content)),
+    PRIMARY KEY(revision,task)
+  ) STRICT;`,
 ] as const;

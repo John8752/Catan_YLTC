@@ -1,0 +1,348 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T07:49:03.251396+00:00",
+  "title": "Design System: 星间 Astrology",
+  "extensions": {
+    "colorMeta": {
+      "space": {
+        "role": "neutral",
+        "displayName": "深空",
+        "tonalRamp": [
+          "oklch(15% 0.0091 260.23)",
+          "oklch(26% 0.0169 260.23)",
+          "oklch(38% 0.0234 260.23)",
+          "oklch(50% 0.0260 260.23)",
+          "oklch(62% 0.0260 260.23)",
+          "oklch(74% 0.0208 260.23)",
+          "oklch(86% 0.0130 260.23)",
+          "oklch(95% 0.0052 260.23)"
+        ]
+      },
+      "birth-surface": {
+        "role": "neutral",
+        "displayName": "出生资料层",
+        "tonalRamp": [
+          "oklch(15% 0.0111 258.97)",
+          "oklch(26% 0.0206 258.97)",
+          "oklch(38% 0.0285 258.97)",
+          "oklch(50% 0.0317 258.97)",
+          "oklch(62% 0.0317 258.97)",
+          "oklch(74% 0.0254 258.97)",
+          "oklch(86% 0.0159 258.97)",
+          "oklch(95% 0.0063 258.97)"
+        ]
+      },
+      "reading-surface": {
+        "role": "neutral",
+        "displayName": "解读层",
+        "tonalRamp": [
+          "oklch(15% 0.0125 259.46)",
+          "oklch(26% 0.0232 259.46)",
+          "oklch(38% 0.0322 259.46)",
+          "oklch(50% 0.0358 259.46)",
+          "oklch(62% 0.0358 259.46)",
+          "oklch(74% 0.0286 259.46)",
+          "oklch(86% 0.0179 259.46)",
+          "oklch(95% 0.0072 259.46)"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "输入夜蓝",
+        "tonalRamp": [
+          "oklch(15% 0.0113 262.41)",
+          "oklch(26% 0.0210 262.41)",
+          "oklch(38% 0.0291 262.41)",
+          "oklch(50% 0.0323 262.41)",
+          "oklch(62% 0.0323 262.41)",
+          "oklch(74% 0.0258 262.41)",
+          "oklch(86% 0.0162 262.41)",
+          "oklch(95% 0.0065 262.41)"
+        ]
+      },
+      "warm-text": {
+        "role": "neutral",
+        "displayName": "暖白",
+        "tonalRamp": [
+          "oklch(15% 0.0068 90.54)",
+          "oklch(26% 0.0126 90.54)",
+          "oklch(38% 0.0174 90.54)",
+          "oklch(50% 0.0193 90.54)",
+          "oklch(62% 0.0193 90.54)",
+          "oklch(74% 0.0155 90.54)",
+          "oklch(86% 0.0097 90.54)",
+          "oklch(95% 0.0039 90.54)"
+        ]
+      },
+      "reading-text": {
+        "role": "neutral",
+        "displayName": "阅读白",
+        "tonalRamp": [
+          "oklch(15% 0.0073 261.77)",
+          "oklch(26% 0.0136 261.77)",
+          "oklch(38% 0.0188 261.77)",
+          "oklch(50% 0.0209 261.77)",
+          "oklch(62% 0.0209 261.77)",
+          "oklch(74% 0.0167 261.77)",
+          "oklch(86% 0.0105 261.77)",
+          "oklch(95% 0.0042 261.77)"
+        ]
+      },
+      "supporting-text": {
+        "role": "neutral",
+        "displayName": "辅助蓝灰",
+        "tonalRamp": [
+          "oklch(15% 0.0139 259.28)",
+          "oklch(26% 0.0258 259.28)",
+          "oklch(38% 0.0357 259.28)",
+          "oklch(50% 0.0397 259.28)",
+          "oklch(62% 0.0397 259.28)",
+          "oklch(74% 0.0317 259.28)",
+          "oklch(86% 0.0198 259.28)",
+          "oklch(95% 0.0079 259.28)"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "星光淡金",
+        "tonalRamp": [
+          "oklch(15% 0.0226 80.70)",
+          "oklch(26% 0.0420 80.70)",
+          "oklch(38% 0.0582 80.70)",
+          "oklch(50% 0.0646 80.70)",
+          "oklch(62% 0.0646 80.70)",
+          "oklch(74% 0.0517 80.70)",
+          "oklch(86% 0.0323 80.70)",
+          "oklch(95% 0.0129 80.70)"
+        ]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "星光淡金悬停",
+        "tonalRamp": [
+          "oklch(15% 0.0194 81.31)",
+          "oklch(26% 0.0360 81.31)",
+          "oklch(38% 0.0498 81.31)",
+          "oklch(50% 0.0553 81.31)",
+          "oklch(62% 0.0553 81.31)",
+          "oklch(74% 0.0443 81.31)",
+          "oklch(86% 0.0277 81.31)",
+          "oklch(95% 0.0111 81.31)"
+        ]
+      },
+      "primary-ink": {
+        "role": "primary",
+        "displayName": "深蓝行动字",
+        "tonalRamp": [
+          "oklch(15% 0.0131 261.71)",
+          "oklch(26% 0.0243 261.71)",
+          "oklch(38% 0.0336 261.71)",
+          "oklch(50% 0.0374 261.71)",
+          "oklch(62% 0.0374 261.71)",
+          "oklch(74% 0.0299 261.71)",
+          "oklch(86% 0.0187 261.71)",
+          "oklch(95% 0.0075 261.71)"
+        ]
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "聚焦光",
+        "tonalRamp": [
+          "oklch(15% 0.0248 81.41)",
+          "oklch(26% 0.0461 81.41)",
+          "oklch(38% 0.0639 81.41)",
+          "oklch(50% 0.0710 81.41)",
+          "oklch(62% 0.0710 81.41)",
+          "oklch(74% 0.0568 81.41)",
+          "oklch(86% 0.0355 81.41)",
+          "oklch(95% 0.0142 81.41)"
+        ]
+      },
+      "selected-theme": {
+        "role": "primary",
+        "displayName": "选择淡金",
+        "tonalRamp": [
+          "oklch(15% 0.0225 81.62)",
+          "oklch(26% 0.0417 81.62)",
+          "oklch(38% 0.0578 81.62)",
+          "oklch(50% 0.0642 81.62)",
+          "oklch(62% 0.0642 81.62)",
+          "oklch(74% 0.0513 81.62)",
+          "oklch(86% 0.0321 81.62)",
+          "oklch(95% 0.0128 81.62)"
+        ]
+      },
+      "error-text": {
+        "role": "neutral",
+        "displayName": "错误桃白",
+        "tonalRamp": [
+          "oklch(15% 0.0256 43.93)",
+          "oklch(26% 0.0476 43.93)",
+          "oklch(38% 0.0659 43.93)",
+          "oklch(50% 0.0732 43.93)",
+          "oklch(62% 0.0732 43.93)",
+          "oklch(74% 0.0586 43.93)",
+          "oklch(86% 0.0366 43.93)",
+          "oklch(95% 0.0146 43.93)"
+        ]
+      },
+      "wheel-line": {
+        "role": "primary",
+        "displayName": "星盘黄铜线",
+        "tonalRamp": [
+          "oklch(15% 0.0253 81.28)",
+          "oklch(26% 0.0469 81.28)",
+          "oklch(38% 0.0650 81.28)",
+          "oklch(50% 0.0722 81.28)",
+          "oklch(62% 0.0722 81.28)",
+          "oklch(74% 0.0578 81.28)",
+          "oklch(86% 0.0361 81.28)",
+          "oklch(95% 0.0144 81.28)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "入口标题",
+        "purpose": "入口的两行中文邀请语。"
+      },
+      "body": {
+        "displayName": "长篇阅读",
+        "purpose": "AI 解读正文，保持 1.9 行高。"
+      },
+      "supporting": {
+        "displayName": "辅助信息",
+        "purpose": "限制、来源与账号保存状态。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel-ambient",
+        "value": "0 20px 70px #00000055",
+        "purpose": "出生表单与解读面板的环境分离。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "chart-reveal",
+        "value": "1.15s cubic-bezier(.16,1,.3,1)",
+        "purpose": "SVG 裁切由中心展开；仅在 no-preference 动态偏好下启用。"
+      },
+      {
+        "name": "control-color",
+        "value": "150ms cubic-bezier(0.4,0,0.2,1)",
+        "purpose": "按钮颜色过渡；减少动态时取消。"
+      },
+      {
+        "name": "camera-flyover",
+        "value": "1150–2200ms; s=t*t*(3-2*t); vertical lift=sin(PI*s)*min(24,4+distance*.32)",
+        "purpose": "常驻多天体之间的抬升飞越；手动拖动中断。暂停、阅读弹窗和减少动态模式直接定位目标。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "淡金主行动",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "继续、揭盘及旅程入口。",
+      "html": "<button class=\"ds-button\" type=\"button\">继续</button>",
+      "css": ".ds-button{font-family:\"Noto Sans SC Variable\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border:0;border-radius:16px;outline:none;cursor:pointer;transition:color 150ms,background-color 150ms,border-color 150ms;background:#ead0a4;color:#172133;}.ds-button:hover{background:#f5dfb9;}.ds-button:focus-visible{box-shadow:0 0 0 2px #0c1422,0 0 0 4px #eed2a1;}.ds-button:disabled{opacity:.5;cursor:wait;}@media(prefers-reduced-motion:reduce){.ds-button{transition:none;}}"
+    },
+    {
+      "name": "夜蓝输入字段",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "日期、时间、搜索与笔记共享外观。",
+      "html": "<input class=\"ds-field\" type=\"search\" aria-label=\"出生城市\" placeholder=\"例如：杭州，或 北京 朝阳\">",
+      "css": ".ds-field{font-family:\"Noto Sans SC Variable\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif;width:100%;min-width:0;max-width:360px;padding:12px;border:1px solid rgb(182 195 222 / 30%);border-radius:16px;background:#101827;color:#f6f1e5;font-size:16px;line-height:1.5;caret-color:#eed2a1;outline:none;color-scheme:dark;}.ds-field::placeholder{color:#a9b6cf;}.ds-field:focus-visible{border-color:#eed2a1;box-shadow:0 0 0 2px rgb(238 210 161 / 30%);}.ds-field:disabled{opacity:.6;}"
+    },
+    {
+      "name": "解读主题导航",
+      "kind": "nav",
+      "refersTo": "theme-active",
+      "description": "固定舞台底部主题控制；当前项以金色文字与下划线标记。选择更新任务并回到系统全景，阅读弹窗由独立按钮打开。",
+      "html": "<nav class=\"ds-nav\" aria-label=\"解读主题\"><button class=\"ds-theme\" aria-pressed=\"true\">星盘初见</button><button class=\"ds-theme\" aria-pressed=\"false\">认识自己</button></nav>",
+      "css": ".ds-nav{display:flex;align-items:center;gap:4px;}.ds-theme{font-family:\"Noto Sans SC Variable\",\"PingFang SC\",\"Microsoft YaHei\",system-ui,sans-serif;min-height:40px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:#c5cfe0;font-size:12px;line-height:16px;cursor:pointer;}.ds-theme[aria-pressed=\"true\"]{color:#f7db9e;text-decoration:underline;text-underline-offset:8px;}@media(min-width:1024px){.ds-theme{font-size:14px;line-height:20px;}}"
+    },
+    {
+      "name": "行星选择",
+      "kind": "chip",
+      "description": "固定舞台五列两排的天体选择，中文名称与实心按下态标记选择；更新镜头目标，不滚动页面或自动打开阅读。",
+      "html": "<div class=\"ds-planets\" aria-label=\"选择行星\"><button class=\"ds-planet\" type=\"button\" aria-pressed=\"false\">太阳</button><button class=\"ds-planet\" type=\"button\" aria-pressed=\"false\">月亮</button><button class=\"ds-planet\" type=\"button\" aria-pressed=\"false\">水星</button><button class=\"ds-planet\" type=\"button\" aria-pressed=\"false\">金星</button><button class=\"ds-planet\" type=\"button\" aria-pressed=\"false\">火星</button><button class=\"ds-planet\" type=\"button\" aria-pressed=\"false\">木星</button><button class=\"ds-planet\" type=\"button\" aria-pressed=\"false\">土星</button><button class=\"ds-planet\" type=\"button\" aria-pressed=\"true\">天王星</button><button class=\"ds-planet\" type=\"button\" aria-pressed=\"false\">海王星</button><button class=\"ds-planet\" type=\"button\" aria-pressed=\"false\">冥王星</button></div>",
+      "css": ".ds-planets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;width:100%;max-width:448px;}.ds-planet{font-family:\"Noto Sans SC Variable\",\"PingFang SC\",\"Microsoft YaHei\",system-ui,sans-serif;min-height:36px;border:0;border-radius:12px;background:rgb(16 27 42 / 75%);color:#d9e1ed;font-size:14px;line-height:20px;cursor:pointer;}.ds-planet[aria-pressed=\"true\"]{background:#e8cfa3;color:#182133;}.ds-planet:focus-visible{outline:2px solid currentColor;}",
+      "refersTo": "planet-active"
+    },
+    {
+      "name": "解读面板",
+      "kind": "card",
+      "refersTo": "reading-panel",
+      "description": "置于显式打开的 Radix 阅读弹窗内；长文在弹窗内部滚动，固定舞台保留原位。",
+      "html": "<section class=\"ds-panel\"><h2 class=\"ds-title\">星盘初见</h2><p class=\"ds-caption\">AI 依据已计算星盘与选定的传统解释撰写。</p><p class=\"ds-copy\">你的感受，比任何描述都重要。</p></section>",
+      "css": ".ds-panel{font-family:\"Noto Sans SC Variable\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif;max-width:360px;padding:24px 20px;border-radius:16px;background:rgb(11 21 37 / 95%);color:#dde5f3;box-shadow:0 20px 70px #00000055;}.ds-title{margin:0;font-size:20px;font-weight:600;line-height:1.5;color:#f5eddc;}.ds-copy{margin:16px 0 0;font-size:16px;line-height:1.9;}.ds-caption{margin:8px 0 0;font-size:12px;line-height:1.625;color:#aebed7;}@media(min-width:640px){.ds-panel{padding-left:28px;padding-right:28px;}}"
+    },
+    {
+      "name": "依据展开层",
+      "kind": "custom",
+      "description": "展开依据只显示内容；选择具体事实或“在星盘上查看依据”会关闭弹窗，在原舞台高亮相关事实与天体。",
+      "html": "<details class=\"ds-evidence\"><summary class=\"ds-summary\">为什么这样解读</summary><p>传统解释参考，条目由本项目归纳。</p><button class=\"ds-view-evidence\" type=\"button\">在星盘上查看依据</button></details>",
+      "css": ".ds-evidence{font-family:\"Noto Sans SC Variable\",\"PingFang SC\",\"Microsoft YaHei\",system-ui,sans-serif;max-width:360px;padding:8px 12px;border-radius:12px;background:rgb(145 168 205 / 7%);color:#c5d3e9;font-size:14px;line-height:1.625;}.ds-summary{padding:4px 0;cursor:pointer;color:#b8cce6;outline:none;}.ds-summary:focus-visible{border-radius:4px;box-shadow:0 0 0 2px #e5c99c;}.ds-view-evidence{display:flex;align-items:center;min-height:44px;margin-top:12px;padding:0;border:0;background:transparent;font-family:inherit;font-size:14px;color:#e1c79c;text-decoration:underline;text-underline-offset:4px;cursor:pointer;}"
+    },
+    {
+      "name": "打开解读",
+      "kind": "button",
+      "description": "全部视口上的明确阅读入口；调用现有 Radix Dialog，停止装饰性镜头移动；关闭后回到固定舞台。",
+      "html": "<button class=\"ds-reading-trigger\" type=\"button\" aria-haspopup=\"dialog\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 7v14m-9-3V3h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v15h-5a4 4 0 0 0-4 3 4 4 0 0 0-4-3Z\"/></svg>打开解读</button>",
+      "css": ".ds-reading-trigger{font-family:\"Noto Sans SC Variable\",\"PingFang SC\",\"Microsoft YaHei\",system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border:0;border-radius:16px;background:#e8cfa3;color:#152033;font-size:14px;font-weight:500;line-height:20px;outline:none;cursor:pointer;transition:color 150ms,background-color 150ms;}.ds-reading-trigger:focus-visible{box-shadow:0 0 0 2px #0c1422,0 0 0 4px #eed2a1;}@media(prefers-reduced-motion:reduce){.ds-reading-trigger{transition:none;}}",
+      "refersTo": "reading-trigger"
+    }
+  ],
+  "narrative": {
+    "northStar": "在真实宇宙中遇见自己的星盘",
+    "overview": "深靛黑的空间、可辨认的天体表面与环绕星空建立沉浸感，淡金星盘几何与暖白中文建立个人阅读的距离。用户已确认写实宇宙和固定舞台方向；本文件记录当前实现的实际样式，作用域仅为 `apps/web/src/games/astrology`。继承应用的本地中文字体、React、Tailwind v4 与 Radix 交互基础，不把平台的木桌、羊皮纸配色带入此空间，也不改变其他游戏的视觉。\n\n真实纹理负责空间的丰富度，多颗天体持续存在于同一三维场景，选择时由镜头抬升飞越并靠近目标。固定舞台上的 SVG 星盘、天体选择与主题控制保持可达，长文通过主动打开的阅读弹窗呈现。解读语气温和、有洞察力，给用户留下认同或保留判断的空间。当前实际分发的是 Solar System Scope / INOVE 的银河与天体纹理；NASA/ESA 是研究参考。冥王星使用无观测纹理的展示球体。展示中的大小、距离和轨道经过压缩构图，权威出生位置由 SVG 星盘呈现。",
+    "keyCharacteristics": [
+      "本地真实天文纹理、深色空间与少量淡金交互。",
+      "同一中文无衬线字体，长正文疏朗、辅助信息收敛。",
+      "固定宇宙舞台、多天体空间与显式打开的 DOM 阅读弹窗。",
+      "抬升飞越连接天体，阅读、暂停和减少动态模式保持稳定。"
+    ],
+    "rules": [
+      {
+        "name": "The Focus Rule",
+        "body": "淡金必须对应行动、选择、聚焦或星盘几何；真实天体表面不因 UI 配色而染成统一金色。",
+        "section": "colors"
+      },
+      {
+        "name": "The Stable Reading Rule",
+        "body": "打开阅读弹窗时停止装饰性镜头环绕与飞行；关闭后返回同一舞台。暂停或减少动态模式也取消镜头飞越，直接定位目标；减少动态模式不播放星盘揭幕，信息无需等待动画结束。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** 保留可辨认的本地天文纹理、可见来源和场景尺度说明。",
+      "**Do** 让深色阅读层承托长文，让天体与星盘在手机上保持可探索。",
+      "**Do** 为每个选择提供文字、轮廓或按下状态，并保留键盘路径。",
+      "**Do** 在静态星空与减少动态路径中保留完整星盘和解读内容。"
+    ],
+    "donts": [
+      "**Don't** 用满屏等大功能卡取代已确认的宇宙空间方向。",
+      "**Don't** 将平台木桌、羊皮纸或其他游戏的显示字体扩散到此作用域。",
+      "**Don't** 把装饰场景当作天文距离、大小或出生位置的精确模型。",
+      "**Don't** 用确定语气抹去出生时间的不确定性，或让揭盘动画阻塞信息。"
+    ]
+  }
+}

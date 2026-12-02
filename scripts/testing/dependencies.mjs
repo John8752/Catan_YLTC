@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { packages, scopes } from "./scopes.mjs";
 
 const testTools = ["@babel/parser", "@playwright/test", "vitest", "@testing-library/react", "@testing-library/user-event", "jsdom"];
@@ -19,6 +20,14 @@ export function manifestImpact(before, after, layer = "all") {
     const gameScopes = added.map((key) => key.slice(2));
     const withoutAdded = { ...next, exports: Object.fromEntries(Object.entries(next.exports ?? {}).filter(([key]) => !added.includes(key))) };
     if (added.length && gameScopes.every((scope, i) => scopes.includes(scope) && !["platform", "tooling"].includes(scope) && added[i] === `./${scope}` && next.exports[added[i]] === `./src/${scope}/index.ts`) && JSON.stringify(previous) === JSON.stringify(withoutAdded)) return { scopes: gameScopes, layer, build: true };
+    // This dependency has exactly one consumer, the independent server ephemeris
+    // adapter. Reject any other simultaneous manifest change before narrowing.
+    if (layer === "server" && next.dependencies?.["astronomy-engine"] !== previous.dependencies?.["astronomy-engine"]) {
+      const stripped = structuredClone(next);
+      if (previous.dependencies?.["astronomy-engine"] === undefined) delete stripped.dependencies["astronomy-engine"];
+      else stripped.dependencies["astronomy-engine"] = previous.dependencies["astronomy-engine"];
+      if (isDeepStrictEqual(previous,stripped)) return { scopes: ["astrology"], layer, build: true };
+    }
   }
   return { scopes, layer, build: true };
 }
@@ -34,6 +43,11 @@ function withoutTestImporters(text) {
   }).join("\n");
 }
 export function lockImpact(before, after) {
+  const withoutEphemeris = text => text.replaceAll("\r\n","\n")
+    .replace(/^ {6}astronomy-engine:\n {8}specifier: [^\n]+\n {8}version: [^\n]+\n/gm, "")
+    .replace(/^ {2}astronomy-engine@[^:\n]+: \{\}\n\n/gm, "")
+    .replace(/^ {2}astronomy-engine@[^:\n]+:\n(?: {4}[^\n]*\n)+\n/gm, "");
+  if (before && after && before !== after && withoutEphemeris(before) === withoutEphemeris(after)) return { scopes: ["astrology"], layer: "server", build: true };
   return before && after && withoutTestImporters(before) === withoutTestImporters(after)
     ? { scopes: ["tooling"], layer: "tooling" } : { scopes, layer: "all", build: true };
 }

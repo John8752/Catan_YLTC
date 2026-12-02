@@ -15,6 +15,22 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const allTests = inventory(root);
 const plan = (files, options = {}) => makePlan(files, options, allTests);
 
+test("solo astrology owns its layers and its exclusive ephemeris dependency",()=>{
+  assert.deepEqual(plan(["packages/game-core/src/astrology/chart.ts"]).scopes,["astrology"]);
+  assert.deepEqual(plan(["apps/web/src/games/astrology/Universe.tsx"]).layers,{astrology:["web"]});
+  assert.deepEqual(plan(["tests/e2e/astrology/play.spec.ts"]).browserScopes,["astrology"]);
+  const before=JSON.stringify({name:"server",dependencies:{fastify:"5"}});
+  const after=JSON.stringify({name:"server",dependencies:{fastify:"5","astronomy-engine":"2.1.19"}});
+  assert.deepEqual(manifestImpact(before,after,"server"),{scopes:["astrology"],layer:"server",build:true});
+  assert.ok(manifestImpact(before,after.replace('"5"','"6"'),"server").scopes.includes("catan"));
+  const original="importers:\n  apps/server:\n    dependencies:\n      fastify:\n        specifier: 5\n        version: 5\n\npackages:\n\nsnapshots:\n";
+  const changed=original.replace("      fastify:","      astronomy-engine:\n        specifier: 2.1.19\n        version: 2.1.19\n      fastify:")
+    .replace("packages:\n\n","packages:\n\n  astronomy-engine@2.1.19:\n    resolution: {integrity: test}\n\n")
+    .replace("snapshots:\n","snapshots:\n  astronomy-engine@2.1.19: {}\n\n");
+  assert.deepEqual(lockImpact(original,changed),{scopes:["astrology"],layer:"server",build:true});
+  assert.ok(lockImpact(original,changed.replace("version: 5","version: 6")).scopes.includes("catan"));
+});
+
 test("browser ownership cannot match a same-named worktree ancestor", () => {
   for (const scope of scopes.filter((s) => s !== "tooling")) {
     const pattern = browserTestMatch(scope);
@@ -60,11 +76,11 @@ test("Carcassonne rules and additive public exports stay within their own consum
 });
 test("Catan effects are Catan, while shared controls impact both games", () => {
   assert.deepEqual(plan(["apps/web/src/effects/ResourceEffectLayer.tsx"]).scopes, ["catan"]);
-  assert.deepEqual(plan(["apps/web/src/components/ui/button.tsx"]).scopes, ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"]);
+  assert.deepEqual(plan(["apps/web/src/components/ui/button.tsx"]).scopes, ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "astrology"]);
 });
 test("accounts do not select board gameplay and core primitives include all consumers", () => {
   assert.deepEqual(plan(["apps/server/src/auth/account-service.ts"]).scopes, ["platform"]);
-  assert.deepEqual(plan(["packages/game-core/src/primitives/random.ts"]).scopes, ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"]);
+  assert.deepEqual(plan(["packages/game-core/src/primitives/random.ts"]).scopes, ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "astrology"]);
 });
 test("mixed changes take a union of scopes without broadening each layer", () => {
   const selected = plan(["apps/server/src/games/draw-guess/routes.ts", "apps/web/src/games/catan/GameResult.tsx"]);
@@ -102,7 +118,7 @@ test("full validation runs each unit file once and does not repeat replay or bou
   assert.deepEqual(selected.scopes, scopes);
 });
 test("each game browser command uses a positive project allowlist", () => {
-  for (const scope of ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"]) {
+  for (const scope of ["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "astrology"]) {
     const commands = commandsFor(plan([], { scope }), { action: "e2e", extra: ["--grep", "@primary-phone"] });
     assert.deepEqual(commands[0].args, ["exec", "playwright", "test", `--project=${scope}`, "--grep", "@primary-phone"]);
   }

@@ -56,7 +56,11 @@
     "test:manila": "node scripts/testing/run.mjs unit --scope manila",
     "validate:manila": "node scripts/testing/run.mjs validate --scope manila",
     "test:e2e:manila": "node scripts/testing/run.mjs e2e --scope manila",
-    "test:e2e:manila:mobile": "node scripts/testing/run.mjs e2e --scope manila --grep @primary-phone"
+    "test:e2e:manila:mobile": "node scripts/testing/run.mjs e2e --scope manila --grep @primary-phone",
+    "test:astrology": "node scripts/testing/run.mjs unit --scope astrology",
+    "validate:astrology": "node scripts/testing/run.mjs validate --scope astrology",
+    "test:e2e:astrology": "node scripts/testing/run.mjs e2e --scope astrology",
+    "test:e2e:astrology:mobile": "node scripts/testing/run.mjs e2e --scope astrology --grep @primary-phone"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

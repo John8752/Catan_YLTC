@@ -15,7 +15,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    ...["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"].map((scope) => ({ name: scope, testDir: `./tests/e2e/${scope}`, testMatch: browserTestMatch(scope), use: { ...devices["Desktop Chrome"] } })),
+    ...["platform", "catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "astrology"].map((scope) => ({ name: scope, testDir: `./tests/e2e/${scope}`, testMatch: browserTestMatch(scope), use: { ...devices["Desktop Chrome"] } })),
   ],
   webServer: [
     {

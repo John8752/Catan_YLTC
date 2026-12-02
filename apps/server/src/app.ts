@@ -1,5 +1,8 @@
 import { registerManilaRoutes } from "./games/manila/routes.js";
 import { registerCamelRoutes } from "./games/camel-up/routes.js";
+import { AstrologyProfiles } from "./games/astrology/profile-repository.js";
+import { registerAstrologyRoutes,type AstrologyLimits } from "./games/astrology/routes.js";
+import type { AstrologyReader } from "./games/astrology/ai.js";
 import { sendError, normalizeError, rejectionCodes } from "./route-errors.js";
 import { registerCatanRoutes } from "./games/catan/routes.js";
 import { registerPokerRoutes } from "./games/texas-holdem/routes.js";
@@ -43,6 +46,8 @@ export interface AppOptions {
   readonly roomCreationsPerMinute?: number;
   readonly aiRequestsPerMinute?: number;
   readonly aiCommentator?: AiCommentator | null;
+  readonly astrologyReader?: AstrologyReader | null;
+  readonly astrologyLimits?: AstrologyLimits;
 }
 
 export async function buildApp(registry: RoomRegistry | undefined = undefined, options: AppOptions = {}) {
@@ -155,6 +160,7 @@ export async function buildApp(registry: RoomRegistry | undefined = undefined, o
   registerCarcassonneRoutes(app, registry);
   registerManilaRoutes(app, registry);
   registerCamelRoutes(app, registry);
+  registerAstrologyRoutes(app, options.astrologyReader ?? null, accounts, new AstrologyProfiles(database), options.astrologyLimits);
 
   app.get("/health", async () => ({ ok: true, service: "catan-server", rooms: registry.roomCount }));
   app.get("/api/games", async () => ({ games: GAME_CATALOG }));

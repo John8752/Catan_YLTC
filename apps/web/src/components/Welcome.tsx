@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { GAME_CATALOG, DEFAULT_GAME_ID, getGameDefinition, type GameType } from "@catan/protocol/platform";
-import { Armchair, LogIn, Plus, Users } from "lucide-react";
+import { Armchair, LogIn, Plus, Users, Orbit, ArrowUpRight } from "lucide-react";
 import { cn } from "../lib/utils.js";
 import { WorldPreview } from "./lobby/WorldPreview.js";
 import { PRESENTATIONS, GAME_TITLE_FONTS, entryField } from "./lobby/presentation.js";
@@ -36,6 +36,7 @@ export function Welcome({ busy, error, onCreate, onJoin, gameGuides, accountCont
               <GameIcon className="size-6 sm:size-7" strokeWidth={1.6} aria-hidden="true" /><span className="whitespace-nowrap text-xs font-medium sm:text-ui">{item.name}</span><span className="pointer-events-none absolute inset-[-3px] rounded-[15px] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#f1d29c]" />
             </label>; })}
           </fieldset>
+          <a href="/astrology" className="mt-4 flex min-h-14 items-center gap-3 rounded-xl border border-[#d8dce9]/25 bg-[#0c1526]/80 px-4 py-3 text-[#e3e6f0] outline-none hover:bg-[#16243c] focus-visible:ring-2 focus-visible:ring-[#efc78b]" aria-label="进入星间，占星单人体验"><Orbit className="size-5 shrink-0 text-[#e1c390]" strokeWidth={1.5}/><span className="flex-1 text-sm"><span className="font-medium text-[#eddbc0]">星间 · 占星</span><span className="ml-3 text-xs text-[#bac8e0]">一个人的星空旅程</span></span><ArrowUpRight className="size-4"/></a>
         </section>
         <section className="mt-5 min-w-0 lg:mt-0" aria-label="创建或加入房间">
           <div className="mb-6 hidden lg:block"><h2 className="mb-3 font-display text-balance text-[2.25rem] font-semibold leading-[1.5] tracking-[.01em]">{art.subtitle}</h2></div>

@@ -13,8 +13,6 @@ import { createRoom, joinRoom, startRoom, leaveRoom, disbandRoom, returnToLobby 
 import { type PlayerSession } from "./room-session.js";
 import { adoptLegacyTabSession, createPlayerSessionStore, seatSlotFromLocation } from "./player-session.js";
 
-adoptLegacyTabSession(window.sessionStorage, window.localStorage);
-const playerSessionStore = createPlayerSessionStore(window.localStorage, seatSlotFromLocation(window.location.search));
 const PokerTable = lazy(() => import("./games/texas-holdem/PokerTable.js").then((module) => ({ default: module.PokerTable })));
 const ManilaGuide = lazy(() => import("./games/manila/ManilaGuide.js").then(m => ({ default: m.ManilaGuide })));
 const ManilaTable = lazy(() => import("./games/manila/ManilaTable.js").then((module) => ({ default: module.ManilaTable })));
@@ -24,9 +22,18 @@ const CarcassonneTable = lazy(() => import("./games/carcassonne/CarcassonneTable
 
 const CamelTable = lazy(() => import("./games/camel-up/CamelTable.js").then((module) => ({ default: module.CamelTable })));
 const LobbyRoom = lazy(() => import("./lobby-dispatch.js").then(module => ({ default: module.LobbyRoom })));
+const AstrologyApp = lazy(() => import("./games/astrology/AstrologyApp.js").then(module => ({default:module.AstrologyApp})));
 
 /** Account, room and connection shell. Game-specific controls live in games/<gameId>. */
 export function App() {
+  if (window.location.pathname === "/astrology" || window.location.pathname === "/astrology/") return <Suspense fallback={<main className="min-h-svh bg-[#060c17] p-8 text-[#e7d4b4]"><p role="status">正在展开这片星空…</p></main>}><AstrologyApp/></Suspense>;
+  return <RoomApp/>;
+}
+function RoomApp() {
+  const [playerSessionStore] = useState(() => {
+    adoptLegacyTabSession(window.sessionStorage, window.localStorage);
+    return createPlayerSessionStore(window.localStorage, seatSlotFromLocation(window.location.search));
+  });
   const [account, setAccount] = useState<AccountView | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [session, setSession] = useState<PlayerSession | null>(() => playerSessionStore.read());

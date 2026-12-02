@@ -11,7 +11,8 @@
     "./transport": "./src/platform-stream.ts",
     "./camel-up": "./src/camel-up/index.ts",
     "./texas-holdem": "./src/texas-holdem/index.ts",
-    "./manila": "./src/manila/index.ts"
+    "./manila": "./src/manila/index.ts",
+    "./astrology": "./src/astrology/index.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

@@ -2,7 +2,7 @@
 
 ## Product purpose
 
-YLTC is a synchronous browser tabletop hub for private groups. A player opens the site, chooses a game and display name, shares a room code and completes a match without installing software or creating an account.
+YLTC is a browser tabletop hub for private groups, with an independent solo astrology experience. Multiplayer players choose a game and display name, share a room code and complete a match without installing software or creating an account. Solo astrology opens directly without a room or account.
 
 ## Platform and supported games
 
@@ -13,6 +13,7 @@ YLTC is a synchronous browser tabletop hub for private groups. A player opens th
 - **Camel race (`camel-up`, 骆驼大赛)**: 3–6 players, second-edition-inspired stacking race with leg tickets, secret finish bets, spectator tiles, crazy camels and six-player partnerships. Original real-time 3D sandstone desert diorama with a weathered pyramid and sphinx, camera rotation/zoom, server-safe action feedback and final coin results.
 - **Texas hold’em (`texas-holdem`, 德州扑克)**: 2–9 players, virtual-chip no-limit play with a fixed-blind hand-count mode and a progressive-blind tournament mode. Private hole cards, authoritative betting, side pots, showdown and final rankings. See [Poker rules](docs/rules/texas-holdem.md).
 - **Manila (`manila`, 马尼拉)**: 3–5 merchants auction the harbor office, invest in cargo and assign workers to a three-roll voyage. A 3D harbor tracks public positions while each seat sees its own holdings. See [Manila rules](docs/rules/manila.md).
+- **Astrology (`astrology`, 星间)**: independent `/astrology` solo experience, outside multiplayer `GameType` and room dispatch. China-only birthplaces including Hong Kong, Macau and Taiwan; exact, approximate or unknown birth time; a server-computed tropical whole-sign natal chart; realistic locally textured Three.js space, interactive SVG chart, warm evidence-linked AI overview and on-demand topics. Signed-in players automatically resume their private saved chart and completed readings; guest charts are session-only. See [Astrology rules](docs/rules/astrology.md) and [visual direction](docs/design/astrology.md).
 - Voice chat remains external. HTTPS, microphone capture, public matchmaking, spectators, AI drawing and durable live-game recovery are not part of this milestone.
 
 Current cross-game plan and ownership: [Platform and game roadmap](docs/multi-game-plan.md). Drawing rules: [Draw-guess](docs/rules/draw-guess.md).

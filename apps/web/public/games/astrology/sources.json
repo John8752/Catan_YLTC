@@ -1,0 +1,101 @@
+{
+  "retrievedAt": "2026-12-02",
+  "assets": [
+    {
+      "file": "earth.jpg",
+      "source": "https://www.solarsystemscope.com/textures/download/2k_earth_daymap.jpg",
+      "credit": "Solar System Scope / INOVE",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "82f9bca1c24ce156a0ea75f23af628aa3f1d023b09500c529ca1c7bc23f4e2f9"
+    },
+    {
+      "file": "jupiter.jpg",
+      "source": "https://www.solarsystemscope.com/textures/download/2k_jupiter.jpg",
+      "credit": "Solar System Scope / INOVE",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "78c6e0704fb25629b66d1c3bbaac989ecbf3692a9e7d807d4d834a90f147c957"
+    },
+    {
+      "file": "mars.jpg",
+      "source": "https://www.solarsystemscope.com/textures/download/2k_mars.jpg",
+      "credit": "Solar System Scope / INOVE",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "1911f314ef4e721ad0956606b4e4e160c8b5ec0e8bdfdbad0c5de553ec4d4eda"
+    },
+    {
+      "file": "mercury.jpg",
+      "source": "https://www.solarsystemscope.com/textures/download/2k_mercury.jpg",
+      "credit": "Solar System Scope / INOVE",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "9cf4207939d88f71a8a9abfbddaa96ee29738c7e6b5d1bafba29154333d0c4df"
+    },
+    {
+      "file": "moon.jpg",
+      "source": "https://www.solarsystemscope.com/textures/download/2k_moon.jpg",
+      "credit": "Solar System Scope / INOVE",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "24b5d120f3ca4a75e05f890c10036e969001ebc4aebfa907e27c652579cd1904"
+    },
+    {
+      "file": "neptune.jpg",
+      "source": "https://www.solarsystemscope.com/textures/download/2k_neptune.jpg",
+      "credit": "Solar System Scope / INOVE",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "5a60a09a60ab1137f934f823a71e917ac3c812188fafde16bbb240086f63e8cf"
+    },
+    {
+      "file": "saturn-ring.png",
+      "source": "https://www.solarsystemscope.com/textures/download/2k_saturn_ring_alpha.png",
+      "credit": "Solar System Scope / INOVE",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "5d8aebe6358c32295576c38797d8dec343c0b4198871962a6e146da37718cd30"
+    },
+    {
+      "file": "saturn.jpg",
+      "source": "https://www.solarsystemscope.com/textures/download/2k_saturn.jpg",
+      "credit": "Solar System Scope / INOVE",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "f9505bddf3922c954a9e24a54d493eb5383e92e7db1a3e1cddc936c7cf696a58"
+    },
+    {
+      "file": "stars_milky_way.jpg",
+      "source": "https://www.solarsystemscope.com/textures/download/2k_stars_milky_way.jpg",
+      "credit": "Solar System Scope / INOVE",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "9628c3cf97a768487669735a2908490c7f5888715cc24c65d1aba52303943cba"
+    },
+    {
+      "file": "sun.jpg",
+      "source": "https://www.solarsystemscope.com/textures/download/2k_sun.jpg",
+      "credit": "Solar System Scope / INOVE",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "cef643e93bc72da812c069f539f8162505dc8de2f797ad8d62c50caeea2ad96a"
+    },
+    {
+      "file": "uranus.jpg",
+      "source": "https://www.solarsystemscope.com/textures/download/2k_uranus.jpg",
+      "credit": "Solar System Scope / INOVE",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "96d56df3fdb4350802ed83df5952b67eecf78a15be171b4dfcbaa5728aa5e563"
+    },
+    {
+      "file": "venus_surface.jpg",
+      "source": "https://www.solarsystemscope.com/textures/download/2k_venus_surface.jpg",
+      "credit": "Solar System Scope / INOVE",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "6d1b59186458e55528e93fca154da32dcc0b5bd3179f7916ae2b0c3e69acecf1"
+    }
+  ]
+}

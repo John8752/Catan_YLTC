@@ -11,6 +11,7 @@ import {
   DEFAULT_ROOM_CREATIONS_PER_MINUTE,
 } from "./app.js";
 import { DeepSeekCommentator } from "./games/catan/ai-commentary.js";
+import { DeepSeekAstrologyReader } from "./games/astrology/ai.js";
 
 const port = Number.parseInt(process.env.PORT ?? "8787", 10);
 const host = process.env.HOST ?? "0.0.0.0";
@@ -43,6 +44,11 @@ const app = await buildApp(undefined, {
         ...(process.env.DEEPSEEK_MODEL === undefined ? {} : { model: process.env.DEEPSEEK_MODEL }),
         ...(process.env.DEEPSEEK_BASE_URL === undefined ? {} : { baseUrl: process.env.DEEPSEEK_BASE_URL }),
       }),
+  astrologyReader: !deepSeekApiKey ? null : new DeepSeekAstrologyReader({
+    apiKey: deepSeekApiKey,
+    ...(process.env.DEEPSEEK_MODEL === undefined ? {} : { model: process.env.DEEPSEEK_MODEL }),
+    ...(process.env.DEEPSEEK_BASE_URL === undefined ? {} : { baseUrl: process.env.DEEPSEEK_BASE_URL }),
+  }),
 });
 
 app.addHook("onClose", async () => { database.close(); unlock(); });

@@ -19,7 +19,7 @@ describe("game-core module boundaries", () => {
   });
 
   it("keeps drawing telephone independent of Catan domains and ambient nondeterminism", () => {
-    for (const game of ["draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"]) for (const file of sourceFiles(join(sourceRoot, game))) {
+    for (const game of ["draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "astrology"]) for (const file of sourceFiles(join(sourceRoot, game))) {
       expect(readFileSync(file, "utf8"), relative(sourceRoot, file)).not.toMatch(/Math\.random|Date\.|setTimeout|document|window|fetch/);
       for (const edge of imports(file)) {
         const target = resolveImport(file, edge.specifier);
@@ -125,6 +125,7 @@ function resolveImport(file: string, specifier: string): string | null {
 function owner(file: string): "catan" | "draw-guess" | "camel-up" | "carcassonne" | "texas-holdem" | "manila" | "primitives" | "platform" | "dispatch" {
   const path = relative(repositoryRoot, file).replaceAll("\\", "/");
   if (path.startsWith("packages/game-core/src/primitives/")) return "primitives";
+  if (path.includes("/astrology/")) return "astrology";
   if (path.includes("/texas-holdem/")) return "texas-holdem";
   if (path.includes("/manila/")) return "manila";
   if (path.includes("/camel-up/")) return "camel-up";
@@ -145,7 +146,7 @@ describe("platform and game dependency boundaries", () => {
       if (edge.specifier.startsWith("@catan/") && !target) { violations.push(label); continue; }
       if (!target) continue;
       const destination = owner(target);
-      const games = ["catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila"];
+      const games = ["catan", "draw-guess", "camel-up", "carcassonne", "texas-holdem", "manila", "astrology"];
       if ((games.includes(source) && games.includes(destination) && source !== destination) || (source === "primitives" && destination !== "primitives")) violations.push(label);
       if (source === "platform" && games.includes(destination)) {
         // The discriminated view union names games; account history lazily renders their results.

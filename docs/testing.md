@@ -13,6 +13,7 @@
 | camel-up | 堆叠移动、摇骰、投注、观众牌、合伙与结算 | core/camel-up；protocol/camel-up；server/games/camel-up；web/games/camel-up | tests/e2e/camel-up |
 | manila | 港务长竞价、派工、航行、股市结算和按座位的增量同步 | core/manila；protocol/manila；server/games/manila；web/games/manila | tests/e2e/manila |
 | tooling | 测试选择、CI、依赖边界 | scripts/testing、tests/architecture | 收集清单验证，不自行开启游戏回归 |
+| astrology | 独立单人本命星盘、出生时间、AI 依据与宇宙探索 | core/astrology；protocol/astrology；server/games/astrology；web/games/astrology | tests/e2e/astrology |
 
 代码层为 `core`、`protocol`、`server`、`web`、`browser`、`tooling`。游戏测试跟随自己的实现；公共测试即使使用某个游戏作为身份/传输夹具，也只验证平台契约。浏览器的 Catan 夹具放在 `tests/e2e/catan/fixtures.ts`，账号历史也使用它，因此该夹具修改同时影响 platform 和 catan 的浏览器测试。公共设备描述统一在 `tests/e2e/viewport-cases.ts`。
 

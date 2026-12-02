@@ -8,6 +8,8 @@ New games and changes to gameplay interactions follow the [game delivery and acc
 
 Current product areas:
 
+- **Astrology (solo)**: [Natal chart and AI contract](./rules/astrology.md), [Space experience](./design/astrology.md), [ADR-0020](./adr/0020-solo-astrology.md), [Validation](./validation/astrology.md). It does not create a multiplayer room.
+
 - **Manila**: [第一航次新手引导](./design/manila-onboarding.md)、[航运、派工与结算](./rules/manila.md)、[手机操作流程](./design/manila-mobile-flow.md)、[交互和渲染验收](./validation/manila.md)。
 
 - **Texas-holdem**: [Rules and modes](./rules/texas-holdem.md), [Table design](./design/texas-holdem.md), [Wepoker interaction requirements](./design/texas-holdem-interaction-requirements.md), [Validation](./validation/texas-holdem.md).

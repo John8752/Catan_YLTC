@@ -7,7 +7,7 @@ export function dialPoint(angle:number, radius:number) {
   const rad=angle*Math.PI/180;
   return {x:310+radius*Math.cos(rad),y:310-radius*Math.sin(rad)};
 }
-export function WheelDial({asc,hasHouses}:{asc:number;hasHouses:boolean}){
+export function WheelDial({asc,hasHouses,selectedSign}:{asc:number;hasHouses:boolean;selectedSign: (typeof SIGNS)[number]["id"] | undefined}){
   return <g aria-hidden="true">
     <defs>
       <radialGradient id="dial-enamel" cx=".42" cy=".34"><stop stopColor="#223951"/><stop offset=".67" stopColor="#101f32"/><stop offset="1" stopColor="#071221"/></radialGradient>
@@ -31,7 +31,7 @@ export function WheelDial({asc,hasHouses}:{asc:number;hasHouses:boolean}){
       const figure={x:center.x-24*dx,y:center.y-24*dy};
       const label={x:center.x+18*dx,y:center.y+18*dy};
       return <g key={sign.id} data-zodiac={sign.id}>
-        <path d={`M${a.x} ${a.y} A281 281 0 0 0 ${b.x} ${b.y} L${c.x} ${c.y} A237 237 0 0 1 ${d.x} ${d.y} Z`} fill={ink[sign.element]} fillOpacity=".13" stroke="#d7bc93" strokeOpacity=".32"/>
+        <path d={`M${a.x} ${a.y} A281 281 0 0 0 ${b.x} ${b.y} L${c.x} ${c.y} A237 237 0 0 1 ${d.x} ${d.y} Z`} fill={ink[sign.element]} fillOpacity={selectedSign===sign.id?.38:.13} stroke="#d7bc93" strokeWidth={selectedSign===sign.id?2.5:1} strokeOpacity={selectedSign===sign.id?1:.32}/>
         <g transform={`translate(${figure.x} ${figure.y})`} color={ink[sign.element]}>
           <circle r="18" fill="#122237" stroke="currentColor" strokeOpacity=".7" strokeWidth="1"/>
           <g transform="translate(-15 -15) scale(.94)"><ZodiacFigure sign={sign.id}/></g>

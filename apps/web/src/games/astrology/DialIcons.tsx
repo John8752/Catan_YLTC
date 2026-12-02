@@ -23,10 +23,18 @@ export function ZodiacFigure({sign}:{sign:SignId}){
 
 // These pictograms are a visual key to house topics; house order comes from the chart.
 export const houseKeys=[
-  {icon:UserRound,label:"自我呈现"},{icon:Gem,label:"价值与资源"},{icon:BookOpen,label:"沟通与学习"},
-  {icon:House,label:"家与归属"},{icon:Palette,label:"创造与玩心"},{icon:Leaf,label:"日常与照料"},
-  {icon:Handshake,label:"伙伴与合作"},{icon:KeyRound,label:"信任与共享"},{icon:Compass,label:"远行与探索"},
-  {icon:Flag,label:"事业与责任"},{icon:UsersRound,label:"朋友与社群"},{icon:MoonStar,label:"独处与内省"},
+  {icon:UserRound,label:"自我呈现",scene:"初到一个新环境时"},
+  {icon:Gem,label:"价值与资源",scene:"决定把时间和钱花在哪里时"},
+  {icon:BookOpen,label:"沟通与学习",scene:"和别人交流想法时"},
+  {icon:House,label:"家与归属",scene:"在熟悉的家中"},
+  {icon:Palette,label:"创造与玩心",scene:"投入一项爱好时"},
+  {icon:Leaf,label:"日常与照料",scene:"安排日常生活时"},
+  {icon:Handshake,label:"伙伴与合作",scene:"与人结伴做事时"},
+  {icon:KeyRound,label:"信任与共享",scene:"和别人分享重要的东西时"},
+  {icon:Compass,label:"远行与探索",scene:"接触陌生的文化或观念时"},
+  {icon:Flag,label:"事业与责任",scene:"承担一项长期任务时"},
+  {icon:UsersRound,label:"朋友与社群",scene:"和一群朋友相处时"},
+  {icon:MoonStar,label:"独处与内省",scene:"独自安静下来时"},
 ] as const;
 
 const planetMarks:Record<BodyId,string>={

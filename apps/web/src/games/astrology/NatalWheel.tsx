@@ -17,17 +17,17 @@ export function NatalWheel({chart,selected,highlight,onSelect}:{chart:NatalChart
   const spill=last-(sorted[0]!.displayLongitude+345);
   if(spill>0)for(const p of sorted)labelAngles.set(p.body,labelAngles.get(p.body)!-spill/2);
   const related=new Set(highlight);
+  const placement=chart.placements.find(p=>p.body===selected);
   const visibleAspects=chart.aspects.filter(a=>related.size?related.has(a.id)||a.bodies.some(b=>related.has(`placement:${b}`)):selected?a.bodies.includes(selected):true);
   return <svg viewBox="0 0 620 620" className="block h-auto w-full overflow-visible" aria-label="个人本命星盘，可用下方行星按钮探索" data-natal-wheel>
-    <title>回归黄道与整宫制本命盘</title>
-    <WheelDial asc={asc} hasHouses={hasHouses}/>
+    <WheelDial asc={asc} hasHouses={hasHouses} selectedSign={placement?.stable ? placement.signs[0] : undefined}/>
     <g className="wheel-houses">
     {hasHouses&&houseKeys.map(({icon:Icon,label},i)=>{
       const start=Math.floor(asc/30)*30+i*30,a=point(start,149),b=point(start,235),n=point(start+15,170);
       return <g key={label} role="img" aria-label={`第${i+1}宫 · ${label}`} data-house={i+1}>
-        <title>{`第${i+1}宫 · ${label}`}</title>
         <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#a8b9d1" strokeOpacity=".25"/>
         <g transform={`translate(${n.x} ${n.y})`} fill="#e6d4af">
+          {placement?.house===i+1 && <rect x="-24" y="-15" width="49" height="30" rx="10" fill="#453d32" stroke="#f1ce94" strokeWidth="2"/>}
           <Icon x="-18" y="-10" width="20" height="20" color="#d1ba94" strokeWidth="2"/>
           <text x="10" y="1" textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="500">{i+1}</text>
         </g>

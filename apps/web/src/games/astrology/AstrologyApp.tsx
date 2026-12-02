@@ -8,7 +8,7 @@ import { PlanetMark } from "./DialIcons.js";
 import { NatalWheel } from "./NatalWheel.js";
 import { ReadingPanel } from "./ReadingPanel.js";
 import { Universe } from "./Universe.js";
-import { describeFact } from "./facts.js";
+import { PlanetCaption } from "./PlanetCaption.js";
 import { bodyColor,spaceButton } from "./presentation.js";
 import { useAstrology } from "./use-astrology.js";
 import "./universe.css";
@@ -49,12 +49,9 @@ export function AstrologyApp(){
           <p className="m-0 text-xs leading-5 text-[#bdcbe1]">{state.session.place.label} · {state.session.birthLabel}{state.signedIn?" · 已保存到账号":""}</p></div>
           <button aria-label="修改资料" className="pointer-events-auto p-2 text-[#e5cfaa]" onClick={()=>{setHighlight([]);state.edit();}}><Pencil size={17}/></button>
         </div>
-          <div data-observation-title className="pointer-events-none relative z-10 mt-2 w-fit max-w-[75%] md:absolute md:left-[46%] md:top-[70dvh]">
-            <h2 key={focus??"panorama"} className="star-step-title m-0 text-xl font-medium text-[#f2e4cf] lg:text-4xl">{BODIES.find(body=>body.id===focus)?.name??"太阳系全景"}</h2>
-            <p className="m-0 text-xs text-[#c7d2e3]">{focus?describeFact(state.session.chart.placements.find(p=>p.body===focus)!):"点选天体"} · 拖动环顾</p>
-          </div>
+        <PlanetCaption chart={state.session.chart} placement={state.session.chart.placements.find(p=>p.body===focus)}/>
         <section aria-label="探索本命星盘" className="flex min-h-0 flex-1 flex-col items-center justify-end md:w-[40%] md:justify-center">
-          <div className="pointer-events-auto w-[min(76vw,36dvh)] md:w-[min(37vw,59vh)]"><NatalWheel chart={state.session.chart} selected={taskBody} highlight={highlight} onSelect={select}/></div>
+          <div className="pointer-events-auto w-[min(76vw,36dvh)] md:w-[min(37vw,59vh)]"><NatalWheel chart={state.session.chart} selected={focus} highlight={highlight} onSelect={select}/></div>
 
           <div className="pointer-events-auto grid w-full max-w-md grid-cols-5 gap-px" aria-label="选择行星">{BODIES.map(body=><button key={body.id} type="button" aria-pressed={state.task===body.id} onClick={()=>select(body.id)} className={cn("flex min-h-9 items-center justify-center gap-1 rounded-lg text-xs focus-visible:outline sm:text-sm",state.task===body.id?"bg-[#e8cfa3] text-[#182133]":"bg-[#101b2a]/75 text-[#d9e1ed]")}><span aria-hidden="true" style={{color:state.task===body.id?"inherit":bodyColor[body.id]}}><PlanetMark body={body.id}/></span>{body.name}</button>)}</div>
         </section>

@@ -39,12 +39,12 @@ export function Universe({stage,focus,place,reading,onPick,chartId}:{chartId:str
   return <>
     <svg ref={overlay} aria-hidden="true" data-reveal-traces className="pointer-events-none fixed inset-0 z-20 h-full w-full" />
     <div className="pointer-events-none fixed inset-0 -z-20 bg-[#060c17]" style={{backgroundImage:"url('/games/astrology/stars_milky_way.jpg')",backgroundSize:"cover",backgroundPosition:"center"}} aria-hidden="true"/>
-    <canvas ref={canvas} className={cn("fixed -z-10 touch-none",stage==="chart"?"left-0 top-[14dvh] h-[33dvh] w-full md:left-[40%] md:top-[12dvh] md:h-[70dvh] md:w-[60%] [mask-image:linear-gradient(to_bottom,transparent,#000_8%,#000_91%,transparent)]":"inset-0 h-full w-full",failed&&"hidden")} data-universe-canvas aria-hidden="true"/>
+    <canvas ref={canvas} className={cn("fixed -z-10 touch-none",stage==="chart"?"left-0 top-[max(3.25rem,env(safe-area-inset-top))] h-[30vh] w-full opacity-55 md:left-[40%] md:top-[12dvh] md:h-[70dvh] md:w-[60%] md:opacity-100 [mask-image:linear-gradient(to_bottom,transparent,#000_8%,#000_78%,transparent)]":"inset-0 h-full w-full",failed&&"hidden")} data-universe-canvas aria-hidden="true"/>
     <div hidden={stage==="chart"} className="pointer-events-none fixed inset-0 -z-[5] bg-[linear-gradient(180deg,#060c1740_0%,#060c1700_30%,#060c17c9_72%,#060c17_100%)] lg:bg-[linear-gradient(90deg,#060c17c7_0%,#060c1720_55%,#060c177a_100%)]" aria-hidden="true"/>
-    <div className="fixed right-[max(1rem,env(safe-area-inset-right))] top-[max(5rem,calc(env(safe-area-inset-top)+4.5rem))] z-10 flex gap-1 rounded-xl bg-[#0b1422]/90 p-1 text-[#d8dfed]" aria-label="宇宙视角控制">
+    <div className={cn("fixed right-[max(1rem,env(safe-area-inset-right))] top-[max(5rem,calc(env(safe-area-inset-top)+4.5rem))] z-10 flex gap-1 rounded-xl bg-[#0b1422]/90 p-1 text-[#d8dfed]",stage==="chart"&&"max-md:top-[calc(max(.5rem,env(safe-area-inset-top))+2.75rem)] max-md:right-[max(.5rem,env(safe-area-inset-right))] max-md:gap-0 max-md:bg-transparent max-md:p-0",stage==="chart"&&failed&&"max-md:hidden")} aria-label="宇宙视角控制">
       <button type="button" className={cn(spaceButton,"min-h-10 px-2 hover:bg-white/10")} onClick={()=>scene.current?.reset()} disabled={failed} aria-label="恢复宇宙视角"><RotateCcw className="size-4"/></button>
       <button type="button" className={cn(spaceButton,"min-h-10 px-2 hover:bg-white/10")} onClick={()=>setPaused(v=>!v)} disabled={reduce||failed||reading} aria-label={reading?"阅读时镜头保持稳定":reduce?"已按减少动态设置暂停镜头":paused?"继续镜头移动":"暂停镜头移动"} aria-pressed={paused||reduce||reading}>{paused||reduce||reading?<Play className="size-4"/>:<Pause className="size-4"/>}</button>
     </div>
-    {failed&&<p className="fixed right-4 top-32 z-10 max-w-48 rounded-lg bg-[#0b1422] px-3 py-2 text-xs leading-relaxed text-[#cbd6e8]" role="status">已切换为静态星空。</p>}
+    {failed&&<p className={cn("fixed right-4 top-32 z-10 max-w-48 rounded-lg bg-[#0b1422] px-3 py-2 text-xs leading-relaxed text-[#cbd6e8]",stage==="chart"&&"max-md:sr-only")} role="status">已切换为静态星空。</p>}
   </>;
 }

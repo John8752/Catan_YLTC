@@ -1,3 +1,33 @@
+/* Fixed Chinese titles use a small local subset of Noto Serif SC. */
+@font-face {
+  font-family: "Xingjian Serif";
+  src: url("/games/astrology/XingjianSerif-SemiBold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@media (width < 48rem) {
+  [data-astrology-explorer] {
+    font-family: "PingFang SC", "Microsoft YaHei", var(--font-sans);
+  }
+  [data-astrology-explorer] h2 {
+    font-family: inherit;
+  }
+  .star-chart-heading {
+    font-family: "Xingjian Serif", "PingFang SC", "Microsoft YaHei", var(--font-sans);
+    font-weight: 600;
+  }
+  .star-wheel-space {
+    min-height: 0;
+    container-type: size;
+  }
+  .star-wheel-frame {
+    width: min(100%, max(11rem, calc(100vh - 15rem)));
+    width: min(100cqw, 100cqh);
+  }
+}
+
 /* SVG engraving builds from the rim inward. Text and hit targets stay in place. */
 @keyframes dial-settle {
   from { transform:rotate(-26deg); opacity:.48; }
@@ -18,8 +48,8 @@
 }
 
 .star-entry-title {
-  font-family: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif;
-  font-weight: 500;
+  font-family: "Xingjian Serif", var(--font-sans);
+  font-weight: 600;
   text-shadow: 0 2px 12px #050a12;
 }
 @keyframes star-entry-light {

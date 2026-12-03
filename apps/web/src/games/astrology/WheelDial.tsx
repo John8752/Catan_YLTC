@@ -36,7 +36,7 @@ export function WheelDial({asc,hasHouses,selectedSign}:{asc:number;hasHouses:boo
           <circle r="18" fill="#122237" stroke="currentColor" strokeOpacity=".7" strokeWidth="1"/>
           <g transform="translate(-15 -15) scale(.94)"><ZodiacFigure sign={sign.id}/></g>
         </g>
-        <text x={label.x} y={label.y} dominantBaseline="central" textAnchor="middle" fill="#f4e3c6" fontSize="15.5" fontWeight="500">{sign.name}</text>
+        <text x={label.x} y={label.y} dominantBaseline="central" textAnchor="middle" fill="#f4e3c6" fontSize="15.5" fontWeight="500" className="max-md:[font-size:17px]">{sign.name}</text>
       </g>;
     })}
   </g>;

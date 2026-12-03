@@ -220,7 +220,7 @@ for(const mode of ["desktop","phone"] as const)test(`birth reveal traces scene b
   await expect(traces.locator("path")).toHaveCount(0);
   await expect(page.locator("canvas")).toHaveAttribute("data-camera-phase","settled");
   await page.screenshot({path:`output/playwright/astrology/reveal-${mode}-engraved.png`});
-  await page.getByRole("button",{name:"星盘怎么看"}).click();
+  await page.getByRole("button",{name:mode==="phone"?"读盘":"星盘怎么看",exact:true}).click();
   const guide = page.getByRole("dialog",{name:"星盘读图说明"});
   await expect(guide).toContainText("每宫占 30°");
   await page.keyboard.press("Escape");
@@ -232,11 +232,13 @@ for(const mode of ["desktop","phone"] as const)test(`birth reveal traces scene b
   const houseNumber = /第 (\d+) 宫/.exec(marsLabel!)![1];
   const houseLabel = await page.locator(`[data-house="${houseNumber}"]`).getAttribute("aria-label");
   await expect(caption).toContainText(houseLabel!.split(" · ")[1]!);
-  await expect(caption).toContainText("你愿意为哪件事主动迈出一步？");
+  if(mode==="desktop")await expect(caption.getByText(/你愿意为哪件事主动迈出一步/)).toBeVisible();
   await page.getByRole("button",{name:"月亮",exact:true}).click();
-  await expect(caption).toContainText("哪些小事会让你安心？");
-  await page.getByRole("button",{name:"读懂这个落点"}).click();
+  if(mode==="desktop")await expect(caption.getByText(/哪些小事会让你安心/)).toBeVisible();
+  await page.screenshot({path:`output/playwright/astrology/selected-${mode}.png`,animations:"disabled"});
+  await page.getByRole("button",{name:mode==="phone"?"读盘":"读懂这个落点",exact:true}).click();
   await expect(guide).toContainText("月亮象征情绪与安全感");
+  if(mode==="phone")await expect(guide.getByText(/哪些小事会让你安心/)).toBeVisible();
   await expect(guide).toContainText("月亮的连线");
   const lines = page.locator(".wheel-aspects [data-fact-anchor]");
   await expect(guide.locator("li strong")).toHaveCount(await lines.count());
@@ -356,13 +358,20 @@ for(const viewport of primaryPhoneCases)test(`space, birth and reading fit ${vie
   try{
     await page.goto("/astrology");
     await expect(page.getByRole("button",{name:"探索我的星盘"})).toBeInViewport();
+    await expect(page).toHaveTitle("星间");
     await page.screenshot({path:`output/playwright/astrology/${viewport.width}x${viewport.height}-entry.png`,fullPage:true});
     await page.getByRole("button",{name:"探索我的星盘"}).click();
     await page.getByLabel("公历出生日期").fill("2000-01-01");await page.getByRole("button",{name:"继续",exact:true}).click();await city(page);
     await page.getByRole("radio",{name:"大概时段",exact:true}).check();await page.getByRole("button",{name:"继续",exact:true}).click();
     await page.getByRole("button",{name:"展开我的星盘"}).click();
     const wheel=page.locator("[data-natal-wheel]");
-    await expect(wheel).toBeInViewport();
+    await expect(wheel).toBeInViewport({ratio:1});
+    expect((await wheel.boundingBox())!.width).toBeGreaterThanOrEqual(viewport.width*.9);
+    const summary=page.locator("[data-birth-summary]");
+    expect((await summary.boundingBox())!.height).toBeLessThanOrEqual(32);
+    await expect(summary.getByRole("heading")).toHaveCSS("font-family", /^"?Xingjian Serif"?/);
+    const titleFaces = await page.evaluate(async()=>await document.fonts.load('600 20px "Xingjian Serif"', "本命星盘").then(faces=>faces.length));
+    expect(titleFaces).toBe(1);
     await expect(wheel.locator("[data-house]")).toHaveCount(0);
     await expect(wheel.locator("[data-zodiac]")).toHaveCount(12);
     await expect(page.locator("[data-reveal-traces] path")).toHaveCount(0);
@@ -370,13 +379,14 @@ for(const viewport of primaryPhoneCases)test(`space, birth and reading fit ${vie
     await wheel.locator('[data-fact-anchor="placement:saturn"]').click();
     await expect(page.locator("canvas")).toHaveAttribute("data-destination","saturn");
     await expect(page.locator("[data-observation-title]")).toContainText("出生时间不够精确，暂时无法确定宫位。");
-    await page.getByRole("button",{name:"读懂这个落点"}).click();
+    await page.getByRole("button",{name:"读盘",exact:true}).click();
     await expect(page.getByRole("dialog",{name:"星盘读图说明"})).toContainText("宫位需要更准确的出生时间。");
     await page.getByRole("button",{name:"关闭读图说明"}).click();
     await expect(page.locator("canvas")).toHaveAttribute("data-camera-phase","settled");
-    const summary=(await page.locator("[data-birth-summary]").boundingBox())!;
     const caption=(await page.locator("[data-observation-title]").boundingBox())!;
-    expect(caption.y).toBeGreaterThanOrEqual(summary.y+summary.height);
+    const dial=(await wheel.boundingBox())!;
+    expect(caption.y).toBeGreaterThanOrEqual(dial.y+dial.height-.5);
+    await expect(page.getByRole("button",{name:"打开解读",exact:true})).toBeInViewport({ratio:1});
     expect(await page.evaluate(()=>scrollY)).toBe(scrollBefore);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.screenshot({path:`output/playwright/astrology/${viewport.width}x${viewport.height}-chart-first.png`});
@@ -393,6 +403,34 @@ for(const viewport of primaryPhoneCases)test(`space, birth and reading fit ${vie
     await page.screenshot({path:`output/playwright/astrology/${viewport.width}x${viewport.height}-chart.png`,fullPage:true});
     await page.setViewportSize({width:viewport.width,height:viewport.height-80});
     await expect(page.getByText("这张星盘能确定什么",{exact:true})).toBeVisible();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button",{name:"星盘初见",exact:true}).click();
+    await expect(dialog.getByRole("button",{name:"星盘初见",exact:true})).toHaveAttribute("aria-pressed","true");
+    await closeReading(page);
+    if(browser.browserType().name()==="chromium"){
+      await page.locator('meta[name="viewport"]').evaluate(meta=>{
+        meta.setAttribute("content", `${meta.getAttribute("content")}, viewport-fit=cover`);
+      });
+      const session=await context.newCDPSession(page);
+      await session.send("Emulation.setSafeAreaInsetsOverride",{insets:{top:16,right:12,bottom:20,left:12}});
+      await expect.poll(async()=>(await wheel.boundingBox())!.x).toBeGreaterThanOrEqual(12);
+      await expect.poll(async()=>{
+        const readingButton=(await page.getByRole("button",{name:"打开解读",exact:true}).boundingBox())!;
+        return readingButton.y+readingButton.height;
+      }).toBeLessThanOrEqual(viewport.height-100);
+      await session.detach();
+    }
+    await expect(wheel).toBeInViewport({ratio:1});
+    await expect(page.getByRole("button",{name:"打开解读",exact:true})).toBeInViewport({ratio:1});
+    if(viewport.width===393 && viewport.name.includes("browser-area")){
+      const canvas=page.locator("[data-universe-canvas]");
+      await canvas.evaluate(el=>el.dispatchEvent(new Event("webglcontextlost",{cancelable:true})));
+      await expect(canvas).toBeHidden();
+      await expect(wheel).toBeInViewport({ratio:1});
+      await page.getByRole("button",{name:"金星",exact:true}).click();
+      await expect(page.locator("[data-observation-title]")).toContainText("金星");
+      await page.screenshot({path:"output/playwright/astrology/phone-static-sky.png"});
+    }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1)).toBe(true);
     expect(errors).toEqual([]);
   }finally{await context.close();}

@@ -27,24 +27,25 @@ export function PlanetCaption({ chart, placement }: { chart: NatalChart; placeme
   const house = placement?.house ? houseKeys[placement.house - 1] : undefined;
   const HouseIcon = house?.icon;
   const style = placement?.stable && placement.signs.length === 1 ? signStyle[placement.signs[0]!] : null;
+  const reflection = placement && house ? house.scene + "，" + questions[placement.body] : null;
   return <div data-observation-title
-    className="pointer-events-none relative z-10 mt-2 w-fit max-w-[86%] md:absolute md:bottom-[max(5rem,10dvh)] md:left-[46%] md:max-w-[48%]">
-    <div aria-live="polite" aria-atomic="true">
-    <h2 key={body?.id ?? "panorama"} className="star-step-title m-0 text-xl font-medium text-[#f2e4cf] lg:text-4xl">
-      {body?.name ?? "太阳系全景"}
+    className="pointer-events-none relative z-10 flex w-full max-w-md shrink-0 items-center justify-between gap-1 px-2 md:absolute md:bottom-[max(5rem,10dvh)] md:left-[46%] md:block md:w-fit md:max-w-[48%] md:p-0">
+    <div aria-live="polite" aria-atomic="true" className="min-w-0">
+    <h2 key={body?.id ?? "panorama"} className="star-step-title m-0 text-base font-semibold text-[#f2e4cf] md:text-xl md:font-medium lg:text-4xl">
+      {body?.name ?? "点选一颗行星"}
       {body && <span className="ml-2 text-sm font-normal text-[#e6d4af]">{body.theme}</span>}
     </h2>
     {placement ? <>
-      <p className="m-0 text-xs leading-5 text-[#c7d2e3]">
-        {describeSignPosition(placement)}{style && ` · ${style}`}
+      <p className="m-0 text-caption leading-5 tabular-nums text-[#c7d2e3] md:text-xs">
+        {describeSignPosition(placement)}
         {house && ` · 第 ${placement.house} 宫`}
         {house && HouseIcon && <span className="ml-1 inline-flex items-center gap-1 align-middle text-[#e6d4af]"><HouseIcon size={14} aria-hidden="true"/>{house.label}</span>}
+        {style && <span className="hidden md:inline"> · {style}</span>}
       </p>
-      <p className="mt-1 mb-0 text-sm leading-relaxed text-[#d9e2ef]">{house
-        ? house.scene + "，" + questions[placement.body]
-        : "出生时间不够精确，暂时无法确定宫位。"}</p>
-    </> : <p className="m-0 text-xs text-[#c7d2e3]">点选行星，看它落在哪个星座，连向哪颗星。</p>}
+      {reflection ? <p className="mt-1 mb-0 hidden text-sm leading-relaxed text-[#d9e2ef] md:block">{reflection}</p>
+        : <p className="m-0 text-xs text-[#c7d2e3]">出生时间不够精确，暂时无法确定宫位。</p>}
+    </> : null}
     </div>
-    <ChartGuide key={placement?.id ?? "panorama"} chart={chart} placement={placement} signStyle={style}/>
+    <ChartGuide key={placement?.id ?? "panorama"} chart={chart} placement={placement} signStyle={style} reflection={reflection}/>
   </div>;
 }

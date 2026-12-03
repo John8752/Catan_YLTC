@@ -29,7 +29,7 @@ export function NatalWheel({chart,selected,highlight,onSelect}:{chart:NatalChart
         <g transform={`translate(${n.x} ${n.y})`} fill="#e6d4af">
           {placement?.house===i+1 && <rect x="-24" y="-15" width="49" height="30" rx="10" fill="#453d32" stroke="#f1ce94" strokeWidth="2"/>}
           <Icon x="-18" y="-10" width="20" height="20" color="#d1ba94" strokeWidth="2"/>
-          <text x="10" y="1" textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="500">{i+1}</text>
+          <text x="10" y="1" textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="500" className="max-md:[font-size:18px]">{i+1}</text>
         </g>
       </g>;
     })}
@@ -43,10 +43,13 @@ export function NatalWheel({chart,selected,highlight,onSelect}:{chart:NatalChart
       <circle data-landing={p.body} cx={actual.x} cy={actual.y} r={active?5:3} fill={bodyColor[p.body]}/>
       <circle className="wheel-arrival" style={{animationDelay:arrivalDelay(BODIES.findIndex(b=>b.id===p.body))+"ms"}} cx={actual.x} cy={actual.y} r="12" fill="none" stroke={bodyColor[p.body]} strokeWidth="3" opacity="0" pointerEvents="none"/>
       <circle cx={label.x} cy={label.y} r="24" fill={active?"#e9ce9f18":"transparent"} stroke={active?"#dfc292":"transparent"}/>
-      <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="middle" fill={active?"#ffe4b7":"#d4deef"} fontSize="16" fontWeight={active?600:400}>{bodyName(p.body)}</text>
+      <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="middle" fill={active?"#ffe4b7":"#e3eaf4"} fontSize="16" fontWeight={active?600:500} className="max-md:[paint-order:stroke] max-md:[stroke:#102034] max-md:[stroke-width:3px] max-md:[font-size:19px]">{bodyName(p.body)}</text>
     </g>;})}
     <DialCompass/>
-    <text x="310" y="364" fill="#bdcbe2" fontSize="14" textAnchor="middle">{chart.timePrecision==="exact"?"你的出生星盘":"时段内的参考位置"}</text>
-    {chart.angles.filter(a=>a.angle==="ascendant").map(a=>{const p=point(a.longitude,288);return <text key={a.id} x={p.x} y={p.y} fill="#f0d2a4" fontSize="15" textAnchor="end" dominantBaseline="middle">上升</text>;})}
+    {chart.timePrecision!=="exact"&&<text x="310" y="364" fill="#bdcbe2" fontSize="16" textAnchor="middle">时段内的参考位置</text>}
+    {chart.angles.filter(a=>a.angle==="ascendant").map(a=>{
+      const p=point(a.longitude,279);
+      return <text key={a.id} x={p.x} y={p.y} fill="#f0d2a4" stroke="#101f32" strokeWidth="4" paintOrder="stroke" fontSize="16" textAnchor="middle" dominantBaseline="middle">上升</text>;
+    })}
   </svg>;
 }
